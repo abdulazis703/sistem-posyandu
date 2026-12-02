@@ -7,6 +7,7 @@ import { signUpParent } from "@/lib/supabase";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [parentRole, setParentRole] = useState<"Ayah" | "Ibu" | "">("");
   const [fullName, setFullName] = useState("");
   const [nik, setNik] = useState("");
   const [phone, setPhone] = useState("");
@@ -22,6 +23,11 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!parentRole) {
+      setErrorMessage("Silakan pilih peran Anda sebagai Ayah atau Ibu terlebih dahulu.");
+      return;
+    }
 
     if (!nik || nik.trim().length !== 16 || !/^\d{16}$/.test(nik.trim())) {
       setErrorMessage("NIK Wajib diisi 16 digit angka sesuai KTP/KK.");
@@ -47,6 +53,7 @@ export default function RegisterPage() {
         email,
         password,
         posyanduName: posyandu,
+        parentRole,
       });
 
       setSuccess(true);
@@ -230,14 +237,50 @@ export default function RegisterPage() {
                   <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
                       <label className="block text-xs font-semibold text-[#0b1c30] mb-1.5">
-                        Nama Lengkap Ibu / Ayah / Wali *
+                        Daftar Sebagai (Peran Orang Tua) *
+                      </label>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setParentRole("Ibu")}
+                          aria-pressed={parentRole === "Ibu"}
+                          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer touch-manipulation ${
+                            parentRole === "Ibu"
+                              ? "bg-[#15803d] text-white border-[#15803d] shadow-xs"
+                              : "bg-white text-[#3f493f] border-[#cbd5e1] hover:border-[#15803d]/60 hover:bg-emerald-50/40"
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-[18px]">woman</span>
+                          <span>Ibu</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setParentRole("Ayah")}
+                          aria-pressed={parentRole === "Ayah"}
+                          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer touch-manipulation ${
+                            parentRole === "Ayah"
+                              ? "bg-[#15803d] text-white border-[#15803d] shadow-xs"
+                              : "bg-white text-[#3f493f] border-[#cbd5e1] hover:border-[#15803d]/60 hover:bg-emerald-50/40"
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-[18px]">man</span>
+                          <span>Ayah</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#0b1c30] mb-1.5">
+                        Nama Lengkap {parentRole || "Orang Tua"} *
                       </label>
                       <input
                         type="text"
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Contoh: Siti Aminah"
+                        placeholder={
+                          parentRole === "Ayah" ? "Contoh: Abdul Azis" : "Contoh: Siti Aminah"
+                        }
                         className="w-full h-11 px-3.5 bg-white border border-[#cbd5e1] rounded-xl text-base sm:text-xs text-[#0b1c30] placeholder:text-[#94a3b8] focus:outline-none focus:border-[#15803d] focus:ring-2 focus:ring-[#15803d]/20 transition-all touch-manipulation"
                       />
                     </div>

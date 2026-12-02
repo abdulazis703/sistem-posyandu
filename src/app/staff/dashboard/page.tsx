@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import useChildrenData from '@/app/hooks/useChildrenData';
 import { StuntingBadge } from '@/components/ui/badge';
-import { TumbuhKuLoader } from '@/components/ui/TumbuhKuLoader';
 import AttendanceDashboard from '@/components/analytics/AttendanceDashboard';
 import StatusComparisonChart from '@/components/analytics/StatusComparisonChart';
 
@@ -12,15 +11,6 @@ export default function StaffDashboardPage() {
   const [selectedFilter, setSelectedFilter] = useState("all");
 
   const { children, loading, hasCustomData, resetChildren } = useChildrenData();
-
-  if (loading) {
-    return (
-      <TumbuhKuLoader
-        message="Memuat Data Posyandu..."
-        subMessage="Menyiapkan dasbor operasional & analitik SKDN..."
-      />
-    );
-  }
 
   const totalBalita = children.length;
   const examinedCount = children.filter((c) => c.weight > 0 || c.lastExamDate).length;
@@ -129,16 +119,15 @@ export default function StaffDashboardPage() {
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
         {/* Card 1: Total Balita */}
         <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col items-center justify-center text-center gap-3 hover:shadow-sm transition-all">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 shrink-0 border border-emerald-100">
-            <span className="material-symbols-outlined text-[26px]">child_care</span>
-          </div>
           <div className="flex flex-col items-center">
             <span className="text-xs font-semibold text-slate-600">Total Balita Terdaftar</span>
             <span className="text-xs text-slate-500">Sasaran Wilayah Binaan (S)</span>
           </div>
           <div className="flex flex-col items-center gap-2">
             <div className="flex items-baseline justify-center gap-2">
-              <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">{totalBalita}</span>
+              <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+                {loading ? "..." : totalBalita}
+              </span>
               <span className="text-xs text-slate-500 font-medium">Jiwa</span>
             </div>
             <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-medium">
@@ -150,9 +139,6 @@ export default function StaffDashboardPage() {
 
         {/* Card 2: Pemeriksaan Bulan Ini */}
         <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col items-center justify-center text-center gap-3 hover:shadow-sm transition-all">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700 shrink-0 border border-emerald-100">
-            <span className="material-symbols-outlined text-[26px]">fact_check</span>
-          </div>
           <div className="flex flex-col items-center">
             <span className="text-xs font-semibold text-slate-600">Pemeriksaan Bulan Ini</span>
             <span className="text-xs text-slate-500">Cakupan Penimbangan (D/S)</span>
@@ -160,13 +146,19 @@ export default function StaffDashboardPage() {
           <div className="w-full flex flex-col items-center gap-2.5">
             <div className="flex items-baseline justify-center gap-2">
               <div className="flex items-baseline gap-1.5">
-                <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">{examinedCount}</span>
-                <span className="text-sm text-slate-500 font-medium">/ {totalBalita}</span>
+                <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+                  {loading ? "..." : examinedCount}
+                </span>
+                <span className="text-sm text-slate-500 font-medium">
+                  / {loading ? "..." : totalBalita}
+                </span>
               </div>
-              <span className="text-xs font-bold text-emerald-700">({coveragePercent}%)</span>
+              <span className="text-xs font-bold text-emerald-700">
+                ({loading ? "..." : `${coveragePercent}%`})
+              </span>
             </div>
             <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${coveragePercent}%` }}></div>
+              <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: loading ? "0%" : `${coveragePercent}%` }}></div>
             </div>
             <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium border border-emerald-200/60">
               <span className="material-symbols-outlined text-[14px]">schedule</span>
@@ -177,16 +169,15 @@ export default function StaffDashboardPage() {
 
         {/* Card 3: Balita Perlu Ditinjau */}
         <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col items-center justify-center text-center gap-3 hover:shadow-sm transition-all">
-          <div className="w-12 h-12 rounded-xl bg-rose-50 flex items-center justify-center text-rose-700 shrink-0 border border-rose-100">
-            <span className="material-symbols-outlined text-[26px]">warning</span>
-          </div>
           <div className="flex flex-col items-center">
             <span className="text-xs font-semibold text-slate-600">Balita Perlu Ditinjau</span>
             <span className="text-xs text-slate-500">Atensi Klinis & Konfirmasi</span>
           </div>
           <div className="flex flex-col items-center gap-2">
             <div className="flex items-baseline justify-center gap-2">
-              <span className="font-heading text-3xl lg:text-4xl font-extrabold text-rose-700 tracking-tight">{atRiskChildren.length}</span>
+              <span className="font-heading text-3xl lg:text-4xl font-extrabold text-rose-700 tracking-tight">
+                {loading ? "..." : atRiskChildren.length}
+              </span>
               <span className="text-xs text-slate-500 font-medium">Balita</span>
             </div>
             <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-medium border border-rose-200/70">
@@ -198,9 +189,6 @@ export default function StaffDashboardPage() {
 
         {/* Card 4: Posyandu Binaan */}
         <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-slate-200/80 flex flex-col items-center justify-center text-center gap-3 hover:shadow-sm transition-all">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700 shrink-0 border border-slate-200/80">
-            <span className="material-symbols-outlined text-[26px]">location_city</span>
-          </div>
           <div className="flex flex-col items-center">
             <span className="text-xs font-semibold text-slate-600">Pos Layanan Terbuka</span>
             <span className="text-xs text-slate-500">Kelurahan Sukamaju</span>

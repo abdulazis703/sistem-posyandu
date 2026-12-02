@@ -70,16 +70,16 @@ async function compressExaminationImage(file: File): Promise<Blob> {
 export default function CatatPemeriksaanPage() {
   const { children, loading: loadingChildren, refresh } = useChildrenData();
   const { addExamination, showToast } = useTumbuhKu();
-  const [selectedChildId, setSelectedChildId] = useState("");
+  const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const [examDate, setExamDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [weight, setWeight] = useState("10.8");
   const [height, setHeight] = useState("82.5");
   const [headCirc, setHeadCirc] = useState("46.5");
   const [lila, setLila] = useState("14.5");
-  const [method, setMethod] = useState<"terlentang" | "berdiri">("terlentang");
-  const [companionName, setCompanionName] = useState("");
+  const [methodOverride, setMethodOverride] = useState<"terlentang" | "berdiri" | null>(null);
+  const [companionNameOverride, setCompanionNameOverride] = useState<string | null>(null);
   const [companionRelation, setCompanionRelation] = useState("Ibu Kandung");
-  const [companionPhone, setCompanionPhone] = useState("");
+  const [companionPhoneOverride, setCompanionPhoneOverride] = useState<string | null>(null);
   const [notes, setNotes] = useState("Anak aktif, nafsu makan baik.");
 
   // Photo state
@@ -95,27 +95,20 @@ export default function CatatPemeriksaanPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [photoWarning, setPhotoWarning] = useState<string | null>(null);
 
-  const hasInitializedChild = useRef(false);
+  const effectiveSelectedChildId =
+    selectedChildId === null ? children[0]?.id || "" : selectedChildId;
 
-  useEffect(() => {
-    if (!hasInitializedChild.current && !selectedChildId && children.length > 0) {
-      hasInitializedChild.current = true;
-      setSelectedChildId(children[0].id);
-    }
-  }, [children, selectedChildId]);
+  const selectedChild =
+    children.find((c) => c.id === effectiveSelectedChildId) || null;
 
-  const selectedChild = children.find((c) => c.id === selectedChildId) || null;
-
-  useEffect(() => {
-    if (selectedChild) {
-      setCompanionName(selectedChild.motherName || selectedChild.parentName || "");
-      setCompanionPhone(selectedChild.motherPhone || "");
-      setMethod(selectedChild.ageMonths < 24 ? "terlentang" : "berdiri");
-    } else {
-      setCompanionName("");
-      setCompanionPhone("");
-    }
-  }, [selectedChild?.id, selectedChild?.motherName, selectedChild?.parentName, selectedChild?.motherPhone, selectedChild?.ageMonths]);
+  const method: "terlentang" | "berdiri" =
+    methodOverride ??
+    (selectedChild && selectedChild.ageMonths >= 24 ? "berdiri" : "terlentang");
+  const companionName =
+    companionNameOverride ??
+    (selectedChild ? selectedChild.motherName || selectedChild.parentName || "" : "");
+  const companionPhone =
+    companionPhoneOverride ?? (selectedChild?.motherPhone || "");
 
   // Cleanup object URL on unmount
   useEffect(() => {
@@ -202,15 +195,23 @@ export default function CatatPemeriksaanPage() {
       })
       : null;
 
-  const isStuntedPreview = fuzzyResult?.statusGizi.pbu === "Stunting";
-
   const handleSubmit = async (status: "validated" | "draft") => {
     if (!selectedChild) {
-      setSubmitError("Pilih data balita terlebih dahulu.");
+      const msg = "Pilih data balita terlebih dahulu.";
+      setSubmitError(msg);
+      showToast(msg, "error");
+      return;
+    }
+    if (!examDate || !examDate.trim()) {
+      const msg = "Tanggal pengukuran wajib diisi.";
+      setSubmitError(msg);
+      showToast(msg, "error");
       return;
     }
     if (numWeight <= 0 || numHeight <= 0) {
-      setSubmitError("Berat badan dan panjang/tinggi badan harus lebih besar dari 0.");
+      const msg = "Berat badan dan panjang/tinggi badan harus lebih besar dari 0.";
+      setSubmitError(msg);
+      showToast(msg, "error");
       return;
     }
 
@@ -254,16 +255,21 @@ export default function CatatPemeriksaanPage() {
           ? "MODERATE_RISK"
           : "NORMAL";
 
+      const parsedHeadCirc = parseFloat(headCirc);
+      const parsedLila = parseFloat(lila);
+
       const saveRes = await addExamination({
         childId: selectedChild.id,
-        posyanduId: selectedChild.posyanduId || "11111111-1111-1111-1111-111111111111",
-        examDate,
+        posyanduId: selectedChild.posyanduId || "",
+        examDate: examDate.trim(),
         ageInMonths: ageMonthsDecimal,
         weightKg: finalWeight,
         heightCm: finalHeight,
         measurementMethod: method,
-        headCircumferenceCm: parseFloat(headCirc) || undefined,
-        lilaCm: parseFloat(lila) || undefined,
+        headCircumferenceCm:
+          Number.isFinite(parsedHeadCirc) && parsedHeadCirc > 0 ? parsedHeadCirc : undefined,
+        lilaCm:
+          Number.isFinite(parsedLila) && parsedLila > 0 ? parsedLila : undefined,
         companionName: companionName.trim() || selectedChild.motherName || selectedChild.parentName,
         companionRelation,
         companionPhone: companionPhone.trim() || undefined,
@@ -302,13 +308,23 @@ export default function CatatPemeriksaanPage() {
 
       handleRemovePhoto();
       setSubmitted(true);
-      showToast("Hasil pemeriksaan berhasil disimpan & disinkronkan", "success");
+      showToast(
+        status === "draft"
+          ? "Draft pemeriksaan berhasil disimpan"
+          : "Hasil pemeriksaan berhasil disimpan & disinkronkan",
+        "success"
+      );
       await refresh();
       setTimeout(() => setSubmitted(false), 4500);
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan pemeriksaan."
-      );
+      const errMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : err && typeof err === "object" && "message" in err && typeof (err as { message?: unknown }).message === "string"
+            ? String((err as { message: string }).message)
+            : "Terjadi kesalahan saat menyimpan pemeriksaan.";
+      setSubmitError(errMsg);
+      showToast(errMsg, "error");
     } finally {
       setLoading(false);
     }
@@ -387,8 +403,13 @@ export default function CatatPemeriksaanPage() {
               </label>
               <ChildSearchCombobox
                 childrenList={children}
-                selectedChildId={selectedChildId}
-                onSelect={(id) => setSelectedChildId(id)}
+                selectedChildId={effectiveSelectedChildId}
+                onSelect={(id) => {
+                  setSelectedChildId(id);
+                  setCompanionNameOverride(null);
+                  setCompanionPhoneOverride(null);
+                  setMethodOverride(null);
+                }}
                 loading={loadingChildren}
               />
             </div>
@@ -442,7 +463,7 @@ export default function CatatPemeriksaanPage() {
                 <div className="grid grid-cols-2 gap-2 h-11 items-center">
                   <button
                     type="button"
-                    onClick={() => setMethod("terlentang")}
+                    onClick={() => setMethodOverride("terlentang")}
                     className={`h-full rounded-xl text-xs font-semibold border transition-all cursor-pointer ${method === "terlentang"
                         ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
@@ -452,7 +473,7 @@ export default function CatatPemeriksaanPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMethod("berdiri")}
+                    onClick={() => setMethodOverride("berdiri")}
                     className={`h-full rounded-xl text-xs font-semibold border transition-all cursor-pointer ${method === "berdiri"
                         ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
@@ -648,7 +669,7 @@ export default function CatatPemeriksaanPage() {
                     type="text"
                     required
                     value={companionName}
-                    onChange={(e) => setCompanionName(e.target.value)}
+                    onChange={(e) => setCompanionNameOverride(e.target.value)}
                     placeholder="Nama pengantar balita"
                     className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
@@ -682,7 +703,7 @@ export default function CatatPemeriksaanPage() {
                   <input
                     type="tel"
                     value={companionPhone}
-                    onChange={(e) => setCompanionPhone(e.target.value)}
+                    onChange={(e) => setCompanionPhoneOverride(e.target.value)}
                     placeholder="Contoh: 081234567890"
                     className="w-full h-11 px-3 bg-white border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />

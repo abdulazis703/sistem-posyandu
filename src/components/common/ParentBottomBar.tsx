@@ -3,22 +3,22 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home } from "lucide-react";
+import { CircleUser, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
   href: string;
   label: string;
   icon: string;
-  useHomeIcon?: boolean;
+  lucideIcon?: "home" | "profile";
 }
 
 const parentBottomNavItems: NavItem[] = [
-  { href: "/parent/dashboard", label: "Dashboard", icon: "home", useHomeIcon: true },
+  { href: "/parent/dashboard", label: "Dashboard", icon: "home", lucideIcon: "home" },
   { href: "/parent/grafik", label: "Balita Saya", icon: "child_care" },
   { href: "/parent/riwayat", label: "Riwayat", icon: "clinical_notes" },
   { href: "/parent/pengumuman", label: "Jadwal", icon: "event_available" },
-  { href: "/parent/profil", label: "Profil", icon: "account_circle" },
+  { href: "/parent/profil", label: "Profil", icon: "account_circle", lucideIcon: "profile" },
 ];
 
 export function ParentBottomBar() {
@@ -57,8 +57,15 @@ export function ParentBottomBar() {
                   isActive ? "bg-[#dcfce7]/60" : "group-hover:bg-[#f1f5f9]"
                 )}
               >
-                {item.useHomeIcon ? (
+                {item.lucideIcon === "home" ? (
                   <Home
+                    className={cn(
+                      "w-[21px] h-[21px] transition-transform",
+                      isActive ? "scale-105 text-[#15803d]" : "text-[#6f7a6e]"
+                    )}
+                  />
+                ) : item.lucideIcon === "profile" ? (
+                  <CircleUser
                     className={cn(
                       "w-[21px] h-[21px] transition-transform",
                       isActive ? "scale-105 text-[#15803d]" : "text-[#6f7a6e]"

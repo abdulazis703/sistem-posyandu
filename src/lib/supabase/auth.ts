@@ -7,6 +7,7 @@ export interface UserProfile {
   email: string;
   phone?: string;
   role: "parent" | "staff" | "admin";
+  parentRole?: "Ayah" | "Ibu";
   fullName: string;
   posyandu?: string;
   nik?: string;
@@ -47,10 +48,13 @@ export async function signUpParent(params: {
   password: string;
   posyanduName?: string;
   nik?: string;
+  parentRole?: "Ayah" | "Ibu";
 }) {
   const finalEmail =
     params.email?.trim() ||
     `${params.phone.replace(/[^0-9]/g, "")}@posyandu.parent.local`;
+
+  const resolvedParentRole: "Ayah" | "Ibu" = params.parentRole === "Ayah" ? "Ayah" : "Ibu";
 
   const { data, error } = await supabase.auth.signUp({
     email: finalEmail.toLowerCase(),
@@ -58,6 +62,7 @@ export async function signUpParent(params: {
     options: {
       data: {
         role: "parent",
+        parent_role: resolvedParentRole,
         full_name: params.fullName.trim(),
         phone: params.phone.trim(),
         posyandu: params.posyanduName,
@@ -67,6 +72,53 @@ export async function signUpParent(params: {
   });
 
   if (error) throw error;
+
+  // Simpan parent_role ke public.parent_profiles bila sesi aktif & kolom tersedia
+  if (data.user?.id && data.session) {
+    try {
+      const { data: existingProf } = await supabase
+        .from("parent_profiles")
+        .select("id")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+      if (existingProf) {
+        const { error: updErr } = await supabase
+          .from("parent_profiles")
+          .update({
+            full_name: params.fullName.trim(),
+            nik: params.nik?.trim() || null,
+            parent_role: resolvedParentRole,
+          })
+          .eq("user_id", data.user.id);
+        if (updErr && updErr.message.toLowerCase().includes("parent_role")) {
+          await supabase
+            .from("parent_profiles")
+            .update({
+              full_name: params.fullName.trim(),
+              nik: params.nik?.trim() || null,
+            })
+            .eq("user_id", data.user.id);
+        }
+      } else {
+        const { error: insErr } = await supabase.from("parent_profiles").insert({
+          user_id: data.user.id,
+          full_name: params.fullName.trim(),
+          nik: params.nik?.trim() || null,
+          parent_role: resolvedParentRole,
+        });
+        if (insErr && insErr.message.toLowerCase().includes("parent_role")) {
+          await supabase.from("parent_profiles").insert({
+            user_id: data.user.id,
+            full_name: params.fullName.trim(),
+            nik: params.nik?.trim() || null,
+          });
+        }
+      }
+    } catch {
+      // Tetap lanjut karena user_metadata sudah menyimpan parent_role
+    }
+  }
 
   return data;
 }
@@ -113,17 +165,34 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
         let dbNik: string | undefined;
         let dbAddress: string | undefined;
         let dbCreatedAt: string | undefined;
+        let dbParentRole: "Ayah" | "Ibu" | undefined;
 
         if (role === "parent") {
-          const { data: parentProf } = await supabase
+          let { data: parentProf, error: profErr } = await supabase
             .from("parent_profiles")
-            .select("full_name, nik, address, created_at")
+            .select("full_name, nik, address, parent_role, created_at")
             .eq("user_id", user.id)
             .maybeSingle();
-          dbFullName = parentProf?.full_name;
-          dbNik = parentProf?.nik;
-          dbAddress = parentProf?.address;
-          dbCreatedAt = parentProf?.created_at || userProfile?.created_at;
+
+          if (profErr && profErr.message.toLowerCase().includes("parent_role")) {
+            const retry = await supabase
+              .from("parent_profiles")
+              .select("full_name, nik, address, created_at")
+              .eq("user_id", user.id)
+              .maybeSingle();
+            parentProf = retry.data ? { ...retry.data, parent_role: undefined } : null;
+            profErr = retry.error;
+          }
+
+          if (!profErr && parentProf) {
+            dbFullName = parentProf.full_name;
+            dbNik = parentProf.nik;
+            dbAddress = parentProf.address;
+            dbCreatedAt = parentProf.created_at || userProfile?.created_at;
+            if (parentProf.parent_role === "Ayah" || parentProf.parent_role === "Ibu") {
+              dbParentRole = parentProf.parent_role;
+            }
+          }
         } else {
           const { data: staffProf } = await supabase
             .from("staff_profiles")
@@ -134,11 +203,17 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
           dbCreatedAt = staffProf?.created_at || userProfile?.created_at;
         }
 
+        const metaParentRole =
+          user.user_metadata?.parent_role === "Ayah" || user.user_metadata?.parent_role === "Ibu"
+            ? (user.user_metadata.parent_role as "Ayah" | "Ibu")
+            : undefined;
+
         return {
           id: user.id,
           email: userProfile?.email || user.email || "",
           phone: userProfile?.phone || user.user_metadata?.phone,
           role,
+          parentRole: dbParentRole || metaParentRole,
           fullName:
             dbFullName ||
             user.user_metadata?.full_name ||

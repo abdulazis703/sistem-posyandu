@@ -17,6 +17,19 @@ import {
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_POSYANDU_ID = "11111111-1111-1111-1111-111111111111";
 
+function extractSupabaseErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err && typeof err === "object" && "message" in err) {
+    const e = err as { message?: unknown; details?: unknown; hint?: unknown };
+    const msg = typeof e.message === "string" ? e.message.trim() : "";
+    const details = typeof e.details === "string" ? e.details.trim() : "";
+    const hint = typeof e.hint === "string" ? e.hint.trim() : "";
+    const combined = [msg, details, hint].filter(Boolean).join(" — ");
+    if (combined) return combined;
+  }
+  return fallback;
+}
+
 export async function getActiveSupabaseUserId(): Promise<string | null> {
   if (!isSupabaseEnvConfigured()) return null;
   try {
@@ -81,6 +94,7 @@ interface SupabaseParentProfileRow {
   full_name?: string;
   nik?: string;
   address?: string;
+  parent_role?: string | null;
   created_at?: string;
 }
 
@@ -467,15 +481,25 @@ export async function getParentAccountsList(): Promise<Parent[]> {
   }
 
   try {
+    const fetchProfiles = async () => {
+      const res = await supabase
+        .from("parent_profiles")
+        .select("user_id, full_name, nik, address, parent_role, created_at");
+      if (res.error && res.error.message.toLowerCase().includes("parent_role")) {
+        return supabase
+          .from("parent_profiles")
+          .select("user_id, full_name, nik, address, created_at");
+      }
+      return res;
+    };
+
     const [usersRes, profilesRes, childrenList] = await Promise.all([
       supabase
         .from("users")
         .select("id, email, phone, role, is_active, created_at")
         .eq("role", "parent")
         .order("created_at", { ascending: false }),
-      supabase
-        .from("parent_profiles")
-        .select("user_id, full_name, nik, address, created_at"),
+      fetchProfiles(),
       getChildrenList(),
     ]);
 
@@ -498,11 +522,24 @@ export async function getParentAccountsList(): Promise<Parent[]> {
         prof?.full_name || u.email?.split("@")[0] || "Orang Tua";
       const mainPosyandu =
         userChildren[0]?.posyandu || "Posyandu Melati 01";
+      const rawRole = (prof?.parent_role || "").trim().toLowerCase();
+      const normalizedParentRole: "Ayah" | "Ibu" | undefined =
+        rawRole === "ayah" || rawRole === "bapak" || rawRole === "bapak kandung"
+          ? "Ayah"
+          : rawRole === "ibu" || rawRole === "ibu kandung"
+          ? "Ibu"
+          : undefined;
 
       return {
         id: u.id,
         name: displayName,
-        roleInFamily: "Wali",
+        parentRole: normalizedParentRole,
+        roleInFamily:
+          normalizedParentRole === "Ayah"
+            ? "Bapak Kandung"
+            : normalizedParentRole === "Ibu"
+            ? "Ibu Kandung"
+            : "Wali",
         phone: u.phone || "-",
         email: u.email || "-",
         nik: prof?.nik || "-",
@@ -608,7 +645,13 @@ export async function getParentAccountById(
  */
 export async function updateParentProfile(
   userId: string,
-  payload: { fullName: string; nik: string; phone: string; address: string }
+  payload: {
+    fullName: string;
+    nik: string;
+    phone: string;
+    address: string;
+    parentRole?: "Ayah" | "Ibu";
+  }
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const { data: existingProf } = await supabase
@@ -617,25 +660,45 @@ export async function updateParentProfile(
       .eq("user_id", userId)
       .maybeSingle();
 
+    const baseProfileData = {
+      full_name: payload.fullName.trim(),
+      nik: payload.nik.trim() || null,
+      address: payload.address.trim() || null,
+    };
+
+    const profileDataWithRole = payload.parentRole
+      ? { ...baseProfileData, parent_role: payload.parentRole }
+      : baseProfileData;
+
     if (existingProf) {
-      const { error: profErr } = await supabase
+      let { error: profErr } = await supabase
         .from("parent_profiles")
-        .update({
-          full_name: payload.fullName.trim(),
-          nik: payload.nik.trim() || null,
-          address: payload.address.trim() || null,
-        })
+        .update(profileDataWithRole)
         .eq("user_id", userId);
+      if (profErr && payload.parentRole && profErr.message.toLowerCase().includes("parent_role")) {
+        const retry = await supabase
+          .from("parent_profiles")
+          .update(baseProfileData)
+          .eq("user_id", userId);
+        profErr = retry.error;
+      }
       if (profErr) return { success: false, error: profErr.message };
     } else {
-      const { error: insertErr } = await supabase
+      let { error: insertErr } = await supabase
         .from("parent_profiles")
         .insert({
           user_id: userId,
-          full_name: payload.fullName.trim(),
-          nik: payload.nik.trim() || null,
-          address: payload.address.trim() || null,
+          ...profileDataWithRole,
         });
+      if (insertErr && payload.parentRole && insertErr.message.toLowerCase().includes("parent_role")) {
+        const retry = await supabase
+          .from("parent_profiles")
+          .insert({
+            user_id: userId,
+            ...baseProfileData,
+          });
+        insertErr = retry.error;
+      }
       if (insertErr) return { success: false, error: insertErr.message };
     }
 
@@ -645,6 +708,15 @@ export async function updateParentProfile(
         .update({ phone: payload.phone.trim() })
         .eq("id", userId);
       if (userErr) return { success: false, error: userErr.message };
+    }
+
+    if (payload.parentRole) {
+      await supabase.auth.updateUser({
+        data: {
+          parent_role: payload.parentRole,
+          full_name: payload.fullName.trim(),
+        },
+      });
     }
 
     return { success: true };
@@ -712,6 +784,14 @@ export async function createChildWithFamily(
       }
     }
 
+    if (!resolvedParentId) {
+      return {
+        child: null,
+        mode: "supabase",
+        error: "Akun orang tua terdaftar wajib dipilih agar balita terhubung ke parent_id yang valid.",
+      };
+    }
+
     // 3. Insert ke tabel children
     const { data: insertedChild, error: insertError } = await supabase
       .from("children")
@@ -722,8 +802,8 @@ export async function createChildWithFamily(
         gender: payload.gender,
         parent_id: resolvedParentId,
         posyandu_id: resolvedPosyanduId,
-        birth_weight_kg: payload.birthWeightKg,
-        birth_height_cm: payload.birthHeightCm,
+        birth_weight_kg: Number.isFinite(payload.birthWeightKg) ? payload.birthWeightKg : null,
+        birth_height_cm: Number.isFinite(payload.birthHeightCm) ? payload.birthHeightCm : null,
         is_prematur: payload.isPrematur ?? false,
         gestational_age_weeks: payload.gestationalAgeWeeks ?? 40,
       })
@@ -734,7 +814,9 @@ export async function createChildWithFamily(
       return {
         child: null,
         mode: "supabase",
-        error: insertError?.message || "Gagal menyimpan data balita ke Supabase.",
+        error: insertError
+          ? extractSupabaseErrorMessage(insertError, "Gagal menyimpan data balita ke Supabase.")
+          : "Gagal menyimpan data balita ke Supabase.",
       };
     }
 
@@ -948,33 +1030,90 @@ export async function recordMeasurement(payload: {
   }
 
   try {
-    const userId = payload.recordedBy || activeUserId;
-    const resolvedPosyanduId =
+    if (!UUID_REGEX.test(payload.childId)) {
+      return {
+        measurement: null,
+        error: "ID balita tidak valid untuk penyimpanan Supabase (bukan UUID terdaftar).",
+      };
+    }
+
+    const userId =
+      payload.recordedBy && UUID_REGEX.test(payload.recordedBy)
+        ? payload.recordedBy
+        : activeUserId;
+
+    let resolvedPosyanduId =
       payload.posyanduId && UUID_REGEX.test(payload.posyanduId)
         ? payload.posyanduId
-        : DEFAULT_POSYANDU_ID;
+        : "";
+
+    if (!resolvedPosyanduId) {
+      const { data: childRow } = await supabase
+        .from("children")
+        .select("posyandu_id")
+        .eq("id", payload.childId)
+        .maybeSingle();
+      if (childRow?.posyandu_id && UUID_REGEX.test(childRow.posyandu_id)) {
+        resolvedPosyanduId = childRow.posyandu_id;
+      }
+    }
+
+    if (!resolvedPosyanduId) {
+      const { data: posRows } = await supabase
+        .from("posyandus")
+        .select("id")
+        .limit(1);
+      if (posRows && posRows[0]?.id && UUID_REGEX.test(posRows[0].id)) {
+        resolvedPosyanduId = posRows[0].id;
+      } else {
+        resolvedPosyanduId = DEFAULT_POSYANDU_ID;
+      }
+    }
+
+    const normalizedExamDate =
+      payload.examDate && payload.examDate.trim()
+        ? payload.examDate.trim()
+        : new Date().toISOString().split("T")[0];
+
+    const normalizedHeadCirc =
+      typeof payload.headCircumferenceCm === "number" &&
+      Number.isFinite(payload.headCircumferenceCm) &&
+      payload.headCircumferenceCm > 0
+        ? Number(payload.headCircumferenceCm.toFixed(1))
+        : null;
+
+    const normalizedLila =
+      typeof payload.lilaCm === "number" &&
+      Number.isFinite(payload.lilaCm) &&
+      payload.lilaCm > 0
+        ? Number(payload.lilaCm.toFixed(1))
+        : null;
+
+    const normalizedNotes =
+      payload.notes && payload.notes.trim() ? payload.notes.trim() : null;
 
     const baseRow = {
       child_id: payload.childId,
       posyandu_id: resolvedPosyanduId,
-      exam_date: payload.examDate,
-      age_in_months: Math.max(0, Math.round(payload.ageInMonths)),
-      weight_kg: payload.weightKg,
-      height_cm: payload.heightCm,
+      exam_date: normalizedExamDate,
+      age_in_months: Math.max(0, Math.round(Number(payload.ageInMonths) || 0)),
+      weight_kg: Number(payload.weightKg.toFixed(2)),
+      height_cm: Number(payload.heightCm.toFixed(1)),
       measurement_method: payload.measurementMethod,
-      head_circumference_cm: payload.headCircumferenceCm,
-      lila_cm: payload.lilaCm,
-      notes: payload.notes,
+      head_circumference_cm: normalizedHeadCirc,
+      lila_cm: normalizedLila,
+      notes: normalizedNotes,
       recorded_by: userId,
       status: payload.status || "validated",
     };
 
     let photoWarning: string | undefined;
 
-    // 1. Insert Measurement (coba sertakan photo_url jika ada, fallback aman bila kolom belum ada)
-    const initialRow = payload.photoUrl
-      ? { ...baseRow, photo_url: payload.photoUrl }
-      : baseRow;
+    // 1. Insert Measurement (sertakan photo_url bila ada, fallback aman bila kolom belum ada)
+    const initialRow = {
+      ...baseRow,
+      photo_url: payload.photoUrl ? payload.photoUrl : null,
+    };
 
     let { data: measurement, error: mError } = await supabase
       .from("growth_measurements")
@@ -982,9 +1121,11 @@ export async function recordMeasurement(payload: {
       .select()
       .single();
 
-    if (mError && payload.photoUrl && mError.message.toLowerCase().includes("photo_url")) {
-      photoWarning =
-        'Kolom "photo_url" belum ditambahkan pada tabel growth_measurements. Data angka antropometri tetap tersimpan.';
+    if (mError && mError.message.toLowerCase().includes("photo_url")) {
+      if (payload.photoUrl) {
+        photoWarning =
+          'Kolom "photo_url" belum ditambahkan pada tabel growth_measurements. Data angka antropometri tetap tersimpan.';
+      }
       const retry = await supabase
         .from("growth_measurements")
         .insert(baseRow)
@@ -995,19 +1136,25 @@ export async function recordMeasurement(payload: {
     }
 
     if (mError || !measurement) {
-      throw mError || new Error("Failed to create measurement");
+      throw mError || new Error("Gagal menyimpan data pengukuran ke growth_measurements.");
     }
 
     // 2. Insert Assessment
     const { error: aError } = await supabase.from("growth_assessments").insert({
       measurement_id: measurement.id,
-      z_score_tb_u: payload.assessment.zScoreTbU,
-      z_score_bb_u: payload.assessment.zScoreBbU,
-      z_score_bb_tb: payload.assessment.zScoreBbTb,
+      z_score_tb_u: Number.isFinite(payload.assessment.zScoreTbU)
+        ? payload.assessment.zScoreTbU
+        : 0,
+      z_score_bb_u: Number.isFinite(payload.assessment.zScoreBbU)
+        ? payload.assessment.zScoreBbU
+        : 0,
+      z_score_bb_tb: Number.isFinite(payload.assessment.zScoreBbTb)
+        ? payload.assessment.zScoreBbTb
+        : 0,
       stunting_status: payload.assessment.stuntingStatus,
       wasting_status: payload.assessment.wastingStatus,
       risk_flag: payload.assessment.riskFlag,
-      action_advice: payload.assessment.actionAdvice,
+      action_advice: payload.assessment.actionAdvice || null,
       algorithm_version: "WHO-2006-v1.0",
     });
     if (aError) throw aError;
@@ -1017,7 +1164,7 @@ export async function recordMeasurement(payload: {
     console.warn("recordMeasurement error:", err);
     return {
       measurement: null,
-      error: err instanceof Error ? err.message : "Gagal menyimpan pemeriksaan.",
+      error: extractSupabaseErrorMessage(err, "Gagal menyimpan pemeriksaan."),
     };
   }
 }

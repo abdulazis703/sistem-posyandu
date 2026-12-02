@@ -51,22 +51,22 @@ export default function StaffLayout({
   return (
     <div
       style={{ "--sidebar-width": sidebarCollapsed ? "5rem" : "16rem" } as React.CSSProperties}
-      className="min-h-dvh bg-slate-50 overflow-x-hidden"
+      className="min-h-dvh lg:h-screen lg:overflow-hidden bg-slate-50 overflow-x-clip lg:flex"
     >
-      {/* Desktop Sidebar (hidden on mobile <lg) */}
-      <Suspense fallback={<div className="hidden lg:block w-64 h-dvh bg-white fixed left-0 top-0" />}>
+      {/* Desktop Sidebar (hidden on mobile <lg, diam saat halaman di-scroll) */}
+      <Suspense fallback={<div className="hidden lg:block w-64 lg:h-screen bg-white shrink-0" />}>
         <StaffSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((v) => !v)} />
       </Suspense>
 
-      {/* Main Content Area — lebar kiri menyesuaikan sidebar */}
-      <div className="ml-0 lg:ml-[var(--sidebar-width,16rem)] transition-[margin-left] duration-200 ease-out min-w-0">
+      {/* Main Content Area — hanya area <main> yang scroll vertikal di desktop */}
+      <div className="flex-1 flex flex-col min-w-0 lg:h-screen lg:overflow-hidden">
         {/* App Header */}
         <Suspense fallback={<div className="h-[calc(4rem+env(safe-area-inset-top))] bg-white border-b border-[#e2ebe5]" />}>
           <StaffHeader onSearch={(q) => setSearchQuery(q)} />
         </Suspense>
 
         {/* Content */}
-        <main className="w-full pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-dvh">
+        <main className="flex-1 min-w-0 w-full lg:overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8">
           <Suspense fallback={<div className="p-8 text-xs text-[#6f7a6e]">Memuat halaman...</div>}>
             <PageTransition>{children}</PageTransition>
           </Suspense>

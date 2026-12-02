@@ -3,16 +3,16 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Home } from "lucide-react";
+import { CircleUser, Home, Menu, User } from "lucide-react";
 import { getCurrentUser, UserProfile } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
 const parentNavItems = [
-  { href: "/parent/dashboard", label: "Dashboard", icon: "home", useHomeIcon: true, key: "dashboard" },
+  { href: "/parent/dashboard", label: "Dashboard", icon: "home", lucideIcon: "home" as const, key: "dashboard" },
   { href: "/parent/grafik", label: "Balita Saya", icon: "child_care", key: "balita-saya" },
   { href: "/parent/riwayat", label: "Riwayat Pemeriksaan", icon: "clinical_notes", key: "riwayat" },
   { href: "/parent/pengumuman", label: "Pengumuman & Jadwal", icon: "event_available", key: "pengumuman" },
-  { href: "/parent/profil", label: "Profil", icon: "manage_accounts", key: "profil" },
+  { href: "/parent/profil", label: "Profil", icon: "account_circle", lucideIcon: "profile" as const, key: "profil" },
 ];
 
 interface ParentSidebarProps {
@@ -40,10 +40,17 @@ export function ParentSidebar({ collapsed: controlledCollapsed, onToggle }: Pare
     }
   };
 
+  const labelMotionClass = cn(
+    "whitespace-nowrap overflow-hidden transition-all duration-200 ease-out",
+    collapsed
+      ? "opacity-0 -translate-x-2 max-w-0 pointer-events-none"
+      : "opacity-100 translate-x-0 max-w-[180px]"
+  );
+
   return (
     <aside
       className={cn(
-        "hidden lg:flex fixed left-0 top-0 h-dvh bg-white text-[#0b1c30] z-50 flex-col justify-between border-r border-[#e2ebe5] shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-[width] duration-200 ease-out overflow-hidden shrink-0",
+        "hidden lg:flex lg:sticky lg:top-0 lg:h-screen h-dvh bg-white text-[#0b1c30] z-50 flex-col justify-between border-r border-[#e2ebe5] shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] overflow-hidden shrink-0",
         collapsed ? "w-20" : "w-64"
       )}
     >
@@ -53,17 +60,11 @@ export function ParentSidebar({ collapsed: controlledCollapsed, onToggle }: Pare
           <div className="w-9 h-9 rounded-xl bg-[#b1f2be]/50 flex items-center justify-center shrink-0">
             <span className="material-symbols-outlined text-[#00652c] text-[24px]">eco</span>
           </div>
-          <div
-            aria-hidden={collapsed}
-            className={cn(
-              "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-opacity duration-150",
-              collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
-            )}
-          >
-            <span className="font-heading text-lg font-bold text-[#00652c] leading-tight whitespace-nowrap overflow-hidden">
+          <div aria-hidden={collapsed} className={cn("flex flex-col min-w-0", labelMotionClass)}>
+            <span className="font-heading text-lg font-bold text-[#00652c] leading-tight whitespace-nowrap">
               TumbuhKu
             </span>
-            <span className="text-[11px] text-[#4b5a53] leading-none mt-0.5 whitespace-nowrap overflow-hidden">
+            <span className="text-[11px] text-[#4b5a53] leading-none mt-0.5 whitespace-nowrap">
               Posyandu Digital
             </span>
           </div>
@@ -82,8 +83,8 @@ export function ParentSidebar({ collapsed: controlledCollapsed, onToggle }: Pare
             <span
               aria-hidden={collapsed}
               className={cn(
-                "text-[11px] font-semibold uppercase tracking-wider text-[#6f7a6e] whitespace-nowrap overflow-hidden transition-opacity duration-150",
-                collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
+                "text-[11px] font-semibold uppercase tracking-wider text-[#6f7a6e]",
+                labelMotionClass
               )}
             >
               MENU UTAMA
@@ -104,36 +105,37 @@ export function ParentSidebar({ collapsed: controlledCollapsed, onToggle }: Pare
                 href={item.href}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  "flex items-center gap-3 px-[18px] py-2.5 rounded-xl text-[13px] font-medium transition-colors",
+                  "group flex items-center gap-3 px-[18px] py-2.5 rounded-xl text-[13px] font-medium transition-colors",
                   isActive
                     ? "bg-[#22c55e]/30 text-[#166534] font-semibold"
                     : "text-[#4b5a53] hover:bg-[#dcfce7] hover:text-[#166534]"
                 )}
               >
-                {item.useHomeIcon ? (
+                {item.lucideIcon === "home" ? (
                   <Home
                     className={cn(
-                      "w-5 h-5 shrink-0",
-                      isActive ? "text-[#166534]" : "text-[#6f7a6e]"
+                      "w-5 h-5 shrink-0 transition-colors",
+                      isActive ? "text-[#166534]" : "text-[#6f7a6e] group-hover:text-[#166534]"
+                    )}
+                  />
+                ) : item.lucideIcon === "profile" ? (
+                  <CircleUser
+                    className={cn(
+                      "w-5 h-5 shrink-0 transition-colors",
+                      isActive ? "text-[#166534]" : "text-[#6f7a6e] group-hover:text-[#166534]"
                     )}
                   />
                 ) : (
                   <span
                     className={cn(
-                      "material-symbols-outlined text-[20px] shrink-0",
-                      isActive ? "text-[#166534]" : "text-[#6f7a6e]"
+                      "material-symbols-outlined text-[20px] shrink-0 transition-colors",
+                      isActive ? "text-[#166534]" : "text-[#6f7a6e] group-hover:text-[#166534]"
                     )}
                   >
                     {item.icon}
                   </span>
                 )}
-                <span
-                  aria-hidden={collapsed}
-                  className={cn(
-                    "whitespace-nowrap overflow-hidden transition-opacity duration-150",
-                    collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
-                  )}
-                >
+                <span aria-hidden={collapsed} className={labelMotionClass}>
                   {item.label}
                 </span>
               </Link>
@@ -142,7 +144,7 @@ export function ParentSidebar({ collapsed: controlledCollapsed, onToggle }: Pare
         </nav>
       </div>
 
-      {/* Parent Profile Summary Only (Tanpa tombol Logout) */}
+      {/* Parent Profile Summary Only (Avatar identik dengan header pojok kanan atas) */}
       <div
         className={cn(
           "m-3 p-2.5 rounded-xl flex items-center gap-2.5 transition-colors duration-200 border",
@@ -152,22 +154,14 @@ export function ParentSidebar({ collapsed: controlledCollapsed, onToggle }: Pare
         )}
         title={collapsed ? currentUser?.fullName || "Orang Tua" : undefined}
       >
-        <div className="w-9 h-9 rounded-full bg-[#b1f2be] flex items-center justify-center shrink-0">
-          <span className="material-symbols-outlined text-[#12512c] text-[20px]">
-            face_3
-          </span>
+        <div className="w-9 h-9 rounded-full bg-emerald-700 flex items-center justify-center text-white shadow-xs shrink-0">
+          <User className="w-[18px] h-[18px]" />
         </div>
-        <div
-          aria-hidden={collapsed}
-          className={cn(
-            "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-opacity duration-150",
-            collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
-          )}
-        >
-          <span className="text-xs font-semibold text-[#0b1c30] whitespace-nowrap overflow-hidden">
+        <div aria-hidden={collapsed} className={cn("flex flex-col min-w-0", labelMotionClass)}>
+          <span className="text-xs font-semibold text-[#0b1c30] whitespace-nowrap truncate">
             {currentUser?.fullName || "Orang Tua"}
           </span>
-          <span className="text-[11px] text-[#4b5a53] whitespace-nowrap overflow-hidden">
+          <span className="text-[11px] text-[#4b5a53] whitespace-nowrap truncate">
             Orang Tua / Wali
           </span>
         </div>

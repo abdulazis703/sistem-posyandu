@@ -4,8 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import useChildrenData from "@/app/hooks/useChildrenData";
 import { getCurrentUser, UserProfile } from "@/lib/supabase";
-import { StuntingBadge, NutritionBadge } from "@/components/ui/badge";
-import { TumbuhKuLoader } from "@/components/ui/TumbuhKuLoader";
+import { NutritionBadge } from "@/components/ui/badge";
 import { calculateDetailedAge } from "@/lib/ageHelper";
 import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
@@ -52,15 +51,6 @@ export default function ParentDashboardPage() {
   const normalCount = myChildren.filter((c) => c.stuntingStatus === "Normal").length;
   const normalPct =
     myChildren.length > 0 ? Math.round((normalCount / myChildren.length) * 100) : 0;
-
-  if (isLoading) {
-    return (
-      <TumbuhKuLoader
-        message="Menyiapkan Ruang TumbuhKu..."
-        subMessage="Memuat data balita & Buku KIA Digital Anda..."
-      />
-    );
-  }
 
   return (
     <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-6 sm:gap-8">

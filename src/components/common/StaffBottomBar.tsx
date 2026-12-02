@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home } from "lucide-react";
+import { CircleUser, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface DrawerItem {
@@ -11,6 +11,7 @@ interface DrawerItem {
   label: string;
   desc: string;
   icon: string;
+  lucideIcon?: "profile";
 }
 
 const moreMenuItems: DrawerItem[] = [
@@ -37,6 +38,7 @@ const moreMenuItems: DrawerItem[] = [
     label: "Profil Petugas",
     desc: "Data diri & pengaturan akun",
     icon: "account_circle",
+    lucideIcon: "profile",
   },
 ];
 
@@ -115,9 +117,13 @@ export function StaffBottomBar() {
                           : "bg-white text-[#15803d] border border-[#e2ebe5]"
                       )}
                     >
-                      <span className="material-symbols-outlined text-[22px]">
-                        {item.icon}
-                      </span>
+                      {item.lucideIcon === "profile" ? (
+                        <CircleUser className="w-[22px] h-[22px]" />
+                      ) : (
+                        <span className="material-symbols-outlined text-[22px]">
+                          {item.icon}
+                        </span>
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold leading-tight truncate">

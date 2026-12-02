@@ -62,7 +62,8 @@ export interface Child {
 export interface Parent {
   id: string;
   name: string;
-  roleInFamily?: "Ibu Kandung" | "Bapak Kandung" | "Wali" | "Ibu Asuh" | "Lainnya";
+  parentRole?: "Ayah" | "Ibu";
+  roleInFamily?: "Ayah" | "Ibu" | "Ibu Kandung" | "Bapak Kandung" | "Wali" | "Ibu Asuh" | "Lainnya";
   spouseName?: string;
   spouseNik?: string;
   spousePhone?: string;

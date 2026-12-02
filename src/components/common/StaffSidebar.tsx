@@ -1,20 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Home } from "lucide-react";
+import { CircleUser, Home, Menu, User } from "lucide-react";
+import { getCurrentUser, UserProfile } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
 const staffNavItems = [
-  { href: "/staff/dashboard", label: "Dashboard", icon: "home", useHomeIcon: true },
+  { href: "/staff/dashboard", label: "Dashboard", icon: "home", lucideIcon: "home" as const },
   { href: "/staff/balita", label: "Data Balita", icon: "child_care" },
   { href: "/staff/orang-tua", label: "Akun Orang Tua", icon: "group" },
   { href: "/staff/pemeriksaan", label: "Pemeriksaan", icon: "assignment" },
   { href: "/staff/monitoring", label: "Monitoring", icon: "monitoring" },
   { href: "/staff/laporan", label: "Laporan", icon: "bar_chart" },
   { href: "/staff/pengumuman", label: "Pengumuman & Jadwal", icon: "event_available" },
-  { href: "/staff/profil", label: "Profil", icon: "account_circle" },
+  { href: "/staff/profil", label: "Profil", icon: "account_circle", lucideIcon: "profile" as const },
 ];
 
 interface StaffSidebarProps {
@@ -24,7 +25,12 @@ interface StaffSidebarProps {
 
 export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: StaffSidebarProps) {
   const pathname = usePathname();
-  const [internalCollapsed, setInternalCollapsed] = React.useState(false);
+  const [internalCollapsed, setInternalCollapsed] = useState(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    getCurrentUser().then((user) => setCurrentUser(user));
+  }, []);
 
   const isControlled = controlledCollapsed !== undefined;
   const collapsed = isControlled ? controlledCollapsed : internalCollapsed;
@@ -37,10 +43,17 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
     }
   };
 
+  const labelMotionClass = cn(
+    "whitespace-nowrap overflow-hidden transition-all duration-200 ease-out",
+    collapsed
+      ? "opacity-0 -translate-x-2 max-w-0 pointer-events-none"
+      : "opacity-100 translate-x-0 max-w-[180px]"
+  );
+
   return (
     <aside
       className={cn(
-        "hidden lg:flex fixed left-0 top-0 h-dvh bg-white z-50 flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-[#e2ebe5] transition-[width] duration-200 ease-out overflow-hidden shrink-0",
+        "hidden lg:flex lg:sticky lg:top-0 lg:h-screen h-dvh bg-white z-50 flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-r border-[#e2ebe5] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] overflow-hidden shrink-0",
         collapsed ? "w-20" : "w-64"
       )}
     >
@@ -50,17 +63,11 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
           <div className="w-9 h-9 rounded-xl bg-[#15803d] flex items-center justify-center text-white shadow-sm shrink-0">
             <span className="material-symbols-outlined text-[22px]">potted_plant</span>
           </div>
-          <div
-            aria-hidden={collapsed}
-            className={cn(
-              "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-opacity duration-150",
-              collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
-            )}
-          >
-            <span className="font-heading text-lg font-bold text-[#00652c] leading-tight whitespace-nowrap overflow-hidden">
+          <div aria-hidden={collapsed} className={cn("flex flex-col min-w-0", labelMotionClass)}>
+            <span className="font-heading text-lg font-bold text-[#00652c] leading-tight whitespace-nowrap">
               TumbuhKu
             </span>
-            <span className="text-[11px] text-[#3f493f] font-medium whitespace-nowrap overflow-hidden">
+            <span className="text-[11px] text-[#3f493f] font-medium whitespace-nowrap">
               Portal Petugas &amp; Kader
             </span>
           </div>
@@ -79,8 +86,8 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
             <span
               aria-hidden={collapsed}
               className={cn(
-                "text-[11px] font-semibold uppercase tracking-wider text-[#6f7a6e] whitespace-nowrap overflow-hidden transition-opacity duration-150",
-                collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
+                "text-[11px] font-semibold uppercase tracking-wider text-[#6f7a6e]",
+                labelMotionClass
               )}
             >
               MENU UTAMA
@@ -107,8 +114,15 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
                     : "text-[#4b5a53] hover:bg-[#dcfce7] hover:text-[#166534]"
                 )}
               >
-                {item.useHomeIcon ? (
+                {item.lucideIcon === "home" ? (
                   <Home
+                    className={cn(
+                      "w-5 h-5 shrink-0 transition-colors",
+                      isActive ? "text-[#166534]" : "text-[#6f7a6e] group-hover:text-[#166534]"
+                    )}
+                  />
+                ) : item.lucideIcon === "profile" ? (
+                  <CircleUser
                     className={cn(
                       "w-5 h-5 shrink-0 transition-colors",
                       isActive ? "text-[#166534]" : "text-[#6f7a6e] group-hover:text-[#166534]"
@@ -124,13 +138,7 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
                     {item.icon}
                   </span>
                 )}
-                <span
-                  aria-hidden={collapsed}
-                  className={cn(
-                    "whitespace-nowrap overflow-hidden transition-opacity duration-150",
-                    collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
-                  )}
-                >
+                <span aria-hidden={collapsed} className={labelMotionClass}>
                   {item.label}
                 </span>
               </Link>
@@ -139,7 +147,7 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
         </nav>
       </div>
 
-      {/* Staff profile summary only (Tanpa tombol Logout) */}
+      {/* Staff profile summary only (Avatar identik dengan header pojok kanan atas) */}
       <div
         className={cn(
           "m-3 p-2.5 rounded-xl flex items-center gap-2.5 transition-colors duration-200 border",
@@ -147,22 +155,16 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
             ? "bg-transparent border-transparent"
             : "bg-[#eff4ff] border-[#becabc]/30"
         )}
-        title={collapsed ? "Bidan Sri Wahyuni, A.Md.Keb" : undefined}
+        title={collapsed ? currentUser?.fullName || "Bidan Sri Wahyuni, A.Md.Keb" : undefined}
       >
-        <div className="w-9 h-9 rounded-full bg-[#2e6a41] flex items-center justify-center text-white shrink-0">
-          <span className="material-symbols-outlined text-[20px]">local_hospital</span>
+        <div className="w-9 h-9 rounded-full bg-emerald-700 flex items-center justify-center text-white shadow-xs shrink-0">
+          <User className="w-[18px] h-[18px]" />
         </div>
-        <div
-          aria-hidden={collapsed}
-          className={cn(
-            "flex flex-col min-w-0 whitespace-nowrap overflow-hidden transition-opacity duration-150",
-            collapsed ? "opacity-0 pointer-events-none" : "opacity-100"
-          )}
-        >
-          <span className="text-xs font-bold text-[#0b1c30] whitespace-nowrap overflow-hidden">
-            Bidan Sri Wahyuni, A.Md.Keb
+        <div aria-hidden={collapsed} className={cn("flex flex-col min-w-0", labelMotionClass)}>
+          <span className="text-xs font-bold text-[#0b1c30] whitespace-nowrap truncate">
+            {currentUser?.fullName || "Bidan Sri Wahyuni, A.Md.Keb"}
           </span>
-          <span className="text-[11px] text-[#6f7a6e] whitespace-nowrap overflow-hidden">
+          <span className="text-[11px] text-[#6f7a6e] whitespace-nowrap truncate">
             Petugas Pembina
           </span>
         </div>
