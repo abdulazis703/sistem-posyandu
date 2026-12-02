@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { ExamRecord, Child } from "@/lib/mockData";
-import { StuntingBadge } from "@/components/ui/badge";
+import { StuntingBadge, NutritionBadge } from "@/components/ui/badge";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 interface MonthlyGrowthHistoryProps {
   exams: ExamRecord[];
@@ -50,8 +51,19 @@ export default function MonthlyGrowthHistory({ exams, child }: MonthlyGrowthHist
       }
     }
 
+    const fuzzy = analyzeGrowthFuzzy({
+      ageMonths: record.ageMonths,
+      gender: child.gender || "L",
+      weightKg: record.weight,
+      heightCm: record.height,
+    });
+
     return {
       ...record,
+      stuntingStatus: fuzzy.statusGizi.pbu,
+      wastingStatus: fuzzy.statusGizi.imtu,
+      bbuStatus: fuzzy.statusGizi.bbu,
+      fuzzyResult: fuzzy,
       deltaWeight,
       deltaHeight,
       weightGrowthStatus,
@@ -227,9 +239,9 @@ export default function MonthlyGrowthHistory({ exams, child }: MonthlyGrowthHist
                     {/* Status Gizi Antropometri */}
                     <td className="px-4 py-3 align-middle whitespace-nowrap">
                       <div className="flex flex-col gap-1">
-                        <StuntingBadge status={item.stuntingStatus} />
+                        <NutritionBadge status={item.stuntingStatus} />
                         <span className="text-xs text-slate-500">
-                          TB/U: {item.zScoreTbU} SD • BB/U: {item.zScoreBbU} SD
+                          BB/U: {item.bbuStatus || "Berat Badan Normal"}
                         </span>
                       </div>
                     </td>

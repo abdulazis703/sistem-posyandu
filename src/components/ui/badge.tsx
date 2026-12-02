@@ -46,17 +46,46 @@ export function Badge({
   );
 }
 
-// Helper function untuk render status stunting balita dengan badge seragam
-export function StuntingBadge({ status }: { status: string }) {
-  const s = status.toLowerCase();
-  if (s.includes("sangat pendek") || s.includes("severely")) {
-    return <Badge variant="danger">{status}</Badge>;
+// Helper function untuk render status gizi & stunting balita dengan badge seragam
+export function NutritionBadge({ status, className }: { status: string; className?: string }) {
+  const s = status.trim().toLowerCase();
+
+  // Danger: merah
+  if (
+    s.includes("stunting") ||
+    s.includes("sangat pendek") ||
+    s.includes("severely") ||
+    s.includes("risiko wasting") ||
+    s.includes("risiko berat badan kurang") ||
+    s === "kurang" ||
+    s.includes("buruk")
+  ) {
+    return <Badge variant="danger" className={className}>{status}</Badge>;
   }
-  if (s.includes("pendek") || s.includes("stunted") || s.includes("risiko")) {
-    return <Badge variant="warning">{status}</Badge>;
+
+  // Warning: amber
+  if (
+    s.includes("berat badan lebih") ||
+    s.includes("gizi lebih") ||
+    s === "lebih" ||
+    s.includes("pendek") ||
+    s.includes("stunted") ||
+    s.includes("risiko")
+  ) {
+    return <Badge variant="warning" className={className}>{status}</Badge>;
   }
-  if (s.includes("normal") || s.includes("gizi baik")) {
-    return <Badge variant="normal">{status}</Badge>;
+
+  // Normal: emerald (Normal, Berat Badan Normal, Gizi Baik, Tinggi)
+  if (
+    s.includes("normal") ||
+    s.includes("gizi baik") ||
+    s === "tinggi"
+  ) {
+    return <Badge variant="normal" className={className}>{status}</Badge>;
   }
-  return <Badge variant="neutral">{status}</Badge>;
+
+  return <Badge variant="neutral" className={className}>{status}</Badge>;
 }
+
+// Backward compatibility alias for StuntingBadge
+export const StuntingBadge = NutritionBadge;

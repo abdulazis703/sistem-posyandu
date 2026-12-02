@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import useChildrenData from "@/app/hooks/useChildrenData";
-import { StuntingBadge } from "@/components/ui/badge";
+import { NutritionBadge } from "@/components/ui/badge";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 export default function LaporanRekapitulasiPage() {
   const { children } = useChildrenData();
@@ -10,29 +11,63 @@ export default function LaporanRekapitulasiPage() {
   const [selectedYear, setSelectedYear] = useState("2026");
   const [selectedPosyandu, setSelectedPosyandu] = useState("all");
 
-  const filteredChildren = children.filter((c) => {
-    if (selectedPosyandu === "all") return true;
-    if (selectedPosyandu === "melati-1") return c.posyandu.includes("01") || c.posyandu.includes("1");
-    if (selectedPosyandu === "melati-2") return c.posyandu.includes("02") || c.posyandu.includes("2");
-    if (selectedPosyandu === "melati-3") return c.posyandu.includes("03") || c.posyandu.includes("3");
-    if (selectedPosyandu === "melati-4") return c.posyandu.includes("04") || c.posyandu.includes("4");
-    return true;
-  });
+  const filteredChildren = useMemo(() => {
+    return children.filter((c) => {
+      if (selectedPosyandu === "all") return true;
+      if (selectedPosyandu === "melati-1") return c.posyandu.includes("01") || c.posyandu.includes("1");
+      if (selectedPosyandu === "melati-2") return c.posyandu.includes("02") || c.posyandu.includes("2");
+      if (selectedPosyandu === "melati-3") return c.posyandu.includes("03") || c.posyandu.includes("3");
+      if (selectedPosyandu === "melati-4") return c.posyandu.includes("04") || c.posyandu.includes("4");
+      return true;
+    });
+  }, [children, selectedPosyandu]);
 
-  const totalS = filteredChildren.length;
+  const enrichedChildren = useMemo(() => {
+    return filteredChildren.map((child) => {
+      const fuzzy =
+        child.weight > 0 && child.height > 0
+          ? analyzeGrowthFuzzy({
+              ageMonths: child.ageMonths,
+              gender: child.gender || "L",
+              weightKg: child.weight,
+              heightCm: child.height,
+            })
+          : null;
+      return { child, fuzzy };
+    });
+  }, [filteredChildren]);
+
+  const totalS = enrichedChildren.length;
   const totalK = totalS;
-  const totalD = filteredChildren.filter((c) => c.weight > 0 || c.lastExamDate).length;
+  const totalD = enrichedChildren.filter(({ child }) => child.weight > 0 || child.lastExamDate).length;
   const percentD = totalS > 0 ? ((totalD / totalS) * 100).toFixed(1) : "0";
   const totalN = Math.round(totalD * 0.85);
   const percentN = totalD > 0 ? ((totalN / totalD) * 100).toFixed(1) : "0";
-  const totalBGM = filteredChildren.filter(
-    (c) => c.stuntingStatus.includes("Pendek") || c.riskFlag === "HIGH_RISK"
+  const totalBGM = enrichedChildren.filter(
+    ({ fuzzy }) =>
+      fuzzy &&
+      (fuzzy.statusGizi.pbu === "Stunting" ||
+        fuzzy.statusGizi.bbu === "Risiko Berat Badan Kurang" ||
+        fuzzy.statusGizi.imtu === "Risiko Wasting")
   ).length;
 
   const handleExportExcel = () => {
-    // Generate CSV from current filteredChildren
-    const headers = ["No", "Nama Balita", "NIK", "Jenis Kelamin", "Tanggal Lahir", "Usia (Bulan)", "BB (kg)", "TB (cm)", "Z-Score TB/U", "Status Stunting", "Status Gizi", "Posyandu"];
-    const rows = filteredChildren.map((c, idx) => [
+    const headers = [
+      "No",
+      "Nama Balita",
+      "NIK",
+      "Jenis Kelamin",
+      "Tanggal Lahir",
+      "Usia (Bulan)",
+      "BB (kg)",
+      "PB (cm)",
+      "IMT (kg/m²)",
+      "Status PB/U",
+      "Status BB/U",
+      "Status IMT/U",
+      "Posyandu",
+    ];
+    const rows = enrichedChildren.map(({ child: c, fuzzy }, idx) => [
       idx + 1,
       `"${c.name}"`,
       `'${c.nik}`,
@@ -41,12 +76,13 @@ export default function LaporanRekapitulasiPage() {
       c.ageMonths,
       c.weight,
       c.height,
-      c.zScoreTbU,
-      `"${c.stuntingStatus}"`,
-      `"${c.wastingStatus}"`,
-      `"${c.posyandu}"`
+      fuzzy ? fuzzy.imt.toFixed(1) : "-",
+      `"${fuzzy ? fuzzy.statusGizi.pbu : c.stuntingStatus}"`,
+      `"${fuzzy ? fuzzy.statusGizi.bbu : "-"}"`,
+      `"${fuzzy ? fuzzy.statusGizi.imtu : c.wastingStatus}"`,
+      `"${c.posyandu}"`,
     ]);
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\r\n");
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -68,7 +104,7 @@ export default function LaporanRekapitulasiPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-heading text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
-              Laporan & Rekapitulasi Pemeriksaan SKDN
+              Laporan &amp; Rekapitulasi Pemeriksaan SKDN
             </h1>
             <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-medium border border-emerald-200/60">
               Standar Kemenkes
@@ -92,7 +128,7 @@ export default function LaporanRekapitulasiPage() {
             className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]">file_download</span>
-            <span>Ekspor Excel (.xlsx)</span>
+            <span>Ekspor Excel (.csv)</span>
           </button>
         </div>
       </div>
@@ -167,9 +203,9 @@ export default function LaporanRekapitulasiPage() {
         </div>
 
         <div className="p-5 rounded-2xl bg-rose-50/70 border border-rose-200/80 shadow-xs text-center col-span-2 md:col-span-1">
-          <span className="text-xs text-rose-800 font-semibold block">Bawah Garis Merah</span>
+          <span className="text-xs text-rose-800 font-semibold block">Perlu Tindak Lanjut</span>
           <span className="font-heading text-3xl font-extrabold text-rose-700 mt-1 block">{totalBGM}</span>
-          <span className="text-xs text-rose-700 font-semibold">Perlu Intervensi</span>
+          <span className="text-xs text-rose-700 font-semibold">Prioritas Intervensi</span>
         </div>
       </div>
 
@@ -177,40 +213,48 @@ export default function LaporanRekapitulasiPage() {
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="p-5 sm:p-6 pb-4 border-b border-slate-100 flex items-center justify-between">
           <h3 className="font-heading text-sm font-bold text-slate-900">
-            Rincian Pemeriksaan Balita ({filteredChildren.length} Data) - Periode November 2026
+            Rincian Pemeriksaan Balita ({enrichedChildren.length} Data) - Periode November 2026
           </h3>
           <span className="text-xs text-slate-500 font-medium">Data Terverifikasi Bidan Pembina</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[1020px] text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 text-slate-500 uppercase text-xs font-semibold border-b border-slate-100">
-                <th className="py-3.5 px-4">No</th>
-                <th className="py-3.5 px-4">Nama Balita</th>
-                <th className="py-3.5 px-4">NIK</th>
-                <th className="py-3.5 px-4">Usia</th>
-                <th className="py-3.5 px-4">BB (kg)</th>
-                <th className="py-3.5 px-4">TB (cm)</th>
-                <th className="py-3.5 px-4">Z-Score TB/U</th>
-                <th className="py-3.5 px-4">Status Stunting</th>
-                <th className="py-3.5 px-4">Status Gizi (BB/TB)</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">No</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Nama Balita</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">NIK</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Usia</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">BB (kg)</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">PB (cm)</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">IMT (kg/m²)</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Status PB/U</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Status BB/U</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Status IMT/U</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {filteredChildren.map((c, idx) => (
+              {enrichedChildren.map(({ child: c, fuzzy }, idx) => (
                 <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
                   <td className="py-3.5 px-4 font-semibold text-slate-500">{idx + 1}</td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-900">{c.name}</td>
-                  <td className="py-3.5 px-4 font-mono text-xs text-slate-600">{c.nik}</td>
-                  <td className="py-3.5 px-4 text-slate-700">{c.ageMonths} Bln</td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-900">{c.weight}</td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-900">{c.height}</td>
-                  <td className="py-3.5 px-4 font-bold text-slate-900">{c.zScoreTbU} SD</td>
-                  <td className="py-3.5 px-4">
-                    <StuntingBadge status={c.stuntingStatus} />
+                  <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">{c.name}</td>
+                  <td className="py-3.5 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">{c.nik}</td>
+                  <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">{c.ageMonths} Bln</td>
+                  <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">{c.weight}</td>
+                  <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">{c.height}</td>
+                  <td className="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">
+                    {fuzzy ? fuzzy.imt.toFixed(1) : "-"}
                   </td>
-                  <td className="py-3.5 px-4 text-slate-700">{c.wastingStatus}</td>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <NutritionBadge status={fuzzy ? fuzzy.statusGizi.pbu : "-"} className="whitespace-nowrap" />
+                  </td>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <NutritionBadge status={fuzzy ? fuzzy.statusGizi.bbu : "-"} className="whitespace-nowrap" />
+                  </td>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <NutritionBadge status={fuzzy ? fuzzy.statusGizi.imtu : "-"} className="whitespace-nowrap" />
+                  </td>
                 </tr>
               ))}
             </tbody>

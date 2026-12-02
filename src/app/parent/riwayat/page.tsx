@@ -5,9 +5,10 @@ import Link from "next/link";
 import useChildrenData from "@/app/hooks/useChildrenData";
 import { getCurrentUser, getChildExamRecords, UserProfile } from "@/lib/supabase";
 import { ExamRecord } from "@/lib/mockData";
-import { StuntingBadge } from "@/components/ui/badge";
+import { StuntingBadge, NutritionBadge } from "@/components/ui/badge";
 import { calculateDetailedAge } from "@/lib/ageHelper";
 import MonthlyGrowthHistory from "@/components/growth/MonthlyGrowthHistory";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 export default function RiwayatPemeriksaanParentPage() {
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
@@ -30,13 +31,22 @@ export default function RiwayatPemeriksaanParentPage() {
     };
   }, []);
 
-  // Auth-First Query Gating + Filter eksplisit parent_id
+  // Auth-First Query Gating + Filter eksplisit parent_id (fallback parent-1 pada mode lokal)
+  const resolvedParentId = currentUser?.id || "parent-1";
   const { children: myChildren, loading: loadingChildren } = useChildrenData({
-    parentId: currentUser?.id ?? "",
+    parentId: resolvedParentId,
     enabled: !loadingUser,
   });
 
   const activeChild = myChildren[selectedChildIndex] || myChildren[0];
+  const activeFuzzy = activeChild
+    ? analyzeGrowthFuzzy({
+      ageMonths: activeChild.ageMonths,
+      gender: activeChild.gender || "L",
+      weightKg: activeChild.weight,
+      heightCm: activeChild.height,
+    })
+    : null;
 
   useEffect(() => {
     if (!activeChild?.id) {
@@ -129,11 +139,10 @@ export default function RiwayatPemeriksaanParentPage() {
               <button
                 key={child.id}
                 onClick={() => setSelectedChildIndex(idx)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${
-                  selectedChildIndex === idx
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${selectedChildIndex === idx
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-                }`}
+                  }`}
               >
                 <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px] font-bold">
                   {child.name.slice(0, 1)}
@@ -149,7 +158,10 @@ export default function RiwayatPemeriksaanParentPage() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-heading text-lg font-bold text-slate-900">{activeChild.name}</h2>
-                <StuntingBadge status={activeChild.stuntingStatus} />
+                <NutritionBadge status={activeFuzzy?.statusGizi.pbu || activeChild.stuntingStatus} />
+                {activeFuzzy && (
+                  <NutritionBadge status={activeFuzzy.statusGizi.imtu} />
+                )}
               </div>
               <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-slate-500 mt-1">
                 <span>NIK: <strong className="text-slate-800">{activeChild.nik}</strong></span>

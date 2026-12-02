@@ -3,17 +3,19 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import useChildrenData from "@/app/hooks/useChildrenData";
-import { getCurrentUser, UserProfile } from "@/lib/supabase";
-import { StuntingBadge } from "@/components/ui/badge";
-import { ImtGrowthChart } from "@/components/growth/ImtGrowthChart";
-import { calculateImt, assessImt } from "@/lib/imtStandards";
+import { getCurrentUser, getChildExamRecords, UserProfile } from "@/lib/supabase";
+import { ExamRecord } from "@/lib/mockData";
+import { NutritionBadge } from "@/components/ui/badge";
+import { FuzzyGrowthChart } from "@/components/growth/FuzzyGrowthChart";
 import { calculateDetailedAge } from "@/lib/ageHelper";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 export default function GrafikPertumbuhanParentPage() {
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
-  const [activeCurveTab, setActiveCurveTab] = useState<"imt" | "bb" | "tb">("imt");
+  const [activeCurveTab, setActiveCurveTab] = useState<"imt" | "tb" | "bb">("imt");
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const [exams, setExams] = useState<ExamRecord[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -29,11 +31,33 @@ export default function GrafikPertumbuhanParentPage() {
     };
   }, []);
 
-  // Auth-First Query Gating + Filter eksplisit parent_id
+  // Auth-First Query Gating + Filter eksplisit parent_id (fallback parent-1 pada mode lokal)
+  const resolvedParentId = currentUser?.id || "parent-1";
   const { children: myChildren, loading: loadingChildren } = useChildrenData({
-    parentId: currentUser?.id ?? "",
+    parentId: resolvedParentId,
     enabled: !loadingUser,
   });
+
+  const activeChildForEffect = myChildren[selectedChildIndex] || myChildren[0];
+
+  useEffect(() => {
+    if (!activeChildForEffect?.id) {
+      setExams([]);
+      return;
+    }
+
+    let mounted = true;
+    getChildExamRecords(activeChildForEffect.id, {
+      name: activeChildForEffect.name,
+      parentName: currentUser?.fullName || activeChildForEffect.parentName,
+    }).then((records) => {
+      if (mounted) setExams(records);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [activeChildForEffect?.id, activeChildForEffect?.name, activeChildForEffect?.parentName, currentUser?.fullName]);
 
   const isLoading = loadingUser || loadingChildren;
 
@@ -81,12 +105,12 @@ export default function GrafikPertumbuhanParentPage() {
   }
 
   const activeChild = myChildren[selectedChildIndex] || myChildren[0];
-  const childImt = calculateImt(activeChild.weight, activeChild.height);
-  const childImtAssessment = assessImt(
-    childImt,
-    activeChild.ageMonths || 18,
-    activeChild.gender || "L"
-  );
+  const fuzzy = analyzeGrowthFuzzy({
+    ageMonths: activeChild.ageMonths,
+    gender: activeChild.gender || "L",
+    weightKg: activeChild.weight,
+    heightCm: activeChild.height,
+  });
 
   return (
     <div className="w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-6 sm:gap-8">
@@ -139,10 +163,8 @@ export default function GrafikPertumbuhanParentPage() {
               <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
                 {activeChild.gender === "L" ? "Laki-laki" : "Perempuan"}
               </span>
-              <StuntingBadge status={activeChild.stuntingStatus} />
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${childImtAssessment.badgeColorClass}`}>
-                IMT: {childImtAssessment.category}
-              </span>
+              <NutritionBadge status={fuzzy.statusGizi.pbu} />
+              <NutritionBadge status={fuzzy.statusGizi.imtu} />
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-500">
               <span>NIK: <strong className="text-slate-800 font-semibold">{activeChild.nik}</strong></span>
@@ -175,8 +197,16 @@ export default function GrafikPertumbuhanParentPage() {
           <p className="font-heading text-2xl lg:text-3xl font-extrabold text-slate-900 mt-1">
             {activeChild.weight} <span className="text-xs font-normal text-slate-500">kg</span>
           </p>
-          <span className="text-xs text-emerald-700 font-medium mt-1 block">
-            Z-Score BB/U: {activeChild.zScoreBbU} SD
+          <span
+            className={`text-xs font-medium mt-1 block ${
+              fuzzy.inputClassification.beratBadan === "Kurang"
+                ? "text-rose-700"
+                : fuzzy.inputClassification.beratBadan === "Lebih"
+                ? "text-amber-700"
+                : "text-emerald-700"
+            }`}
+          >
+            {fuzzy.statusGizi.bbu}
           </span>
         </div>
 
@@ -186,8 +216,12 @@ export default function GrafikPertumbuhanParentPage() {
           <p className="font-heading text-2xl lg:text-3xl font-extrabold text-slate-900 mt-1">
             {activeChild.height} <span className="text-xs font-normal text-slate-500">cm</span>
           </p>
-          <span className="text-xs text-emerald-700 font-medium mt-1 block">
-            Z-Score TB/U: {activeChild.zScoreTbU} SD
+          <span
+            className={`text-xs font-medium mt-1 block ${
+              fuzzy.statusGizi.pbu === "Stunting" ? "text-rose-700" : "text-emerald-700"
+            }`}
+          >
+            PB/U: {fuzzy.statusGizi.pbu} ({fuzzy.inputClassification.panjangBadan})
           </span>
         </div>
 
@@ -198,10 +232,18 @@ export default function GrafikPertumbuhanParentPage() {
             <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
           </div>
           <p className="font-heading text-2xl lg:text-3xl font-extrabold text-emerald-900 mt-1">
-            {childImt} <span className="text-xs font-normal text-emerald-700">kg/m²</span>
+            {fuzzy.imt.toFixed(1)} <span className="text-xs font-normal text-emerald-700">kg/m²</span>
           </p>
-          <span className="text-xs text-emerald-800 font-bold mt-1 block">
-            {childImtAssessment.category}
+          <span
+            className={`text-xs font-bold mt-1 block ${
+              fuzzy.statusGizi.imtu === "Risiko Wasting"
+                ? "text-rose-700"
+                : fuzzy.statusGizi.imtu === "Gizi Lebih"
+                ? "text-amber-800"
+                : "text-emerald-800"
+            }`}
+          >
+            {fuzzy.statusGizi.imtu} ({fuzzy.inputClassification.imt})
           </span>
         </div>
 
@@ -234,6 +276,77 @@ export default function GrafikPertumbuhanParentPage() {
         </div>
       </div>
 
+      {/* 6 Variabel Klasifikasi Fuzzy Antropometri & Status Gizi */}
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-emerald-600 text-[22px]">vital_signs</span>
+            <h3 className="font-heading text-sm sm:text-base font-bold text-slate-900">
+              Hasil Analisis Status Gizi &amp; Pertumbuhan Balita (Fuzzy Logic)
+            </h3>
+          </div>
+          <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/60 self-start sm:self-auto">
+            Standar WHO &amp; Kemenkes
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {/* 1. Panjang Badan */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Panjang Badan</span>
+              <span className="text-xs text-slate-500">{activeChild.height} cm</span>
+            </div>
+            <NutritionBadge status={fuzzy.inputClassification.panjangBadan} />
+          </div>
+
+          {/* 2. Berat Badan */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Berat Badan</span>
+              <span className="text-xs text-slate-500">{activeChild.weight} kg</span>
+            </div>
+            <NutritionBadge status={fuzzy.inputClassification.beratBadan} />
+          </div>
+
+          {/* 3. IMT */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">IMT (Indeks Massa Tubuh)</span>
+              <span className="text-xs text-slate-500">{fuzzy.imt.toFixed(1)} kg/m²</span>
+            </div>
+            <NutritionBadge status={fuzzy.inputClassification.imt} />
+          </div>
+
+          {/* 4. Status PB/U */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Status PB/U</span>
+              <span className="text-xs text-slate-500">Panjang Badan / Usia</span>
+            </div>
+            <NutritionBadge status={fuzzy.statusGizi.pbu} />
+          </div>
+
+          {/* 5. Status BB/U */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Status BB/U</span>
+              <span className="text-xs text-slate-500">Berat Badan / Usia</span>
+            </div>
+            <NutritionBadge status={fuzzy.statusGizi.bbu} />
+          </div>
+
+          {/* 6. Status IMT/U */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Status IMT/U</span>
+              <span className="text-xs text-slate-500">IMT / Usia (Wasting)</span>
+            </div>
+            <NutritionBadge status={fuzzy.statusGizi.imtu} />
+          </div>
+        </div>
+      </div>
+
       {/* Curve Navigation Selector Tabs */}
       <div className="flex border-b border-slate-200 gap-2 sm:gap-4 overflow-x-auto pb-0.5">
         <button
@@ -245,22 +358,7 @@ export default function GrafikPertumbuhanParentPage() {
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">query_stats</span>
-          <span>Grafik Indeks Massa Tubuh (IMT/U)</span>
-          <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-            Interaktif
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveCurveTab("bb")}
-          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-            activeCurveTab === "bb"
-              ? "border-emerald-600 text-emerald-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">monitor_weight</span>
-          <span>Kurva Berat Badan (BB/U KMS)</span>
+          <span>Kurva IMT/U (Fuzzy Logic)</span>
         </button>
 
         <button
@@ -272,132 +370,29 @@ export default function GrafikPertumbuhanParentPage() {
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">straighten</span>
-          <span>Kurva Tinggi Badan (TB/U Stunting)</span>
+          <span>Kurva PB/U (Fuzzy Logic)</span>
+        </button>
+
+        <button
+          onClick={() => setActiveCurveTab("bb")}
+          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            activeCurveTab === "bb"
+              ? "border-emerald-600 text-emerald-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]">monitor_weight</span>
+          <span>Kurva BB/U (Fuzzy Logic)</span>
         </button>
       </div>
 
       {/* Tab Content Display */}
-      {activeCurveTab === "imt" ? (
-        <ImtGrowthChart child={activeChild} role="parent" />
-      ) : activeCurveTab === "bb" ? (
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-            <div>
-              <h3 className="font-heading text-base font-bold text-slate-900">
-                Kurva Berat Badan menurut Umur (BB/U) — KMS Kemenkes RI
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Pita hijau menunjukkan lintasan penimbangan berat badan anak usia 0 - 24 bulan.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-800 font-medium bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200/60">
-                <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                Status BB: {activeChild.wastingStatus} ({activeChild.weight} kg)
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50/70 rounded-2xl p-4 sm:p-6 border border-slate-200/70 overflow-x-auto">
-            <svg viewBox="0 0 680 230" className="w-full h-64 overflow-visible min-w-[580px]" fill="none">
-              <line x1="40" y1="30" x2="660" y2="30" stroke="#E2E8F0" strokeDasharray="3 3" />
-              <line x1="40" y1="80" x2="660" y2="80" stroke="#E2E8F0" strokeDasharray="3 3" />
-              <line x1="40" y1="130" x2="660" y2="130" stroke="#E2E8F0" strokeDasharray="3 3" />
-              <line x1="40" y1="180" x2="660" y2="180" stroke="#CBD5E1" />
-
-              <path d="M40,210 Q220,185 360,170 T660,140 L660,165 T360,195 Q220,205 40,225 Z" fill="#FEE2E2" opacity="0.7" />
-              <path d="M40,195 Q220,170 360,150 T660,115 L660,140 T360,170 Q220,185 40,210 Z" fill="#FEF3C7" opacity="0.8" />
-              <path d="M40,160 Q220,120 360,90 T660,40 L660,115 T360,150 Q220,170 40,195 Z" fill="#D1FAE5" opacity="0.85" />
-
-              <path
-                d="M40,215 Q140,195 240,170 T440,125 T640,75"
-                stroke="#059669"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                fill="none"
-              />
-
-              {[
-                { cx: 540, cy: 100, val: `${activeChild.weight} kg` },
-              ].map((p, i) => (
-                <g key={i}>
-                  <circle cx={p.cx} cy={p.cy} r="6" fill="#059669" stroke="#FFFFFF" strokeWidth="2.5" />
-                  <text x={p.cx} y={p.cy - 12} textAnchor="middle" fill="#0F172A" fontSize="11" fontWeight="bold">
-                    {p.val}
-                  </text>
-                </g>
-              ))}
-
-              <text x="40" y="228" fill="#64748B" fontSize="10">0 Bln</text>
-              <text x="140" y="228" fill="#64748B" fontSize="10">3 Bln</text>
-              <text x="240" y="228" fill="#64748B" fontSize="10">6 Bln</text>
-              <text x="340" y="228" fill="#64748B" fontSize="10">9 Bln</text>
-              <text x="440" y="228" fill="#64748B" fontSize="10">12 Bln</text>
-              <text x="540" y="228" fill="#64748B" fontSize="10">18 Bln</text>
-              <text x="640" y="228" fill="#64748B" fontSize="10">24 Bln</text>
-            </svg>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-            <div>
-              <h3 className="font-heading text-base font-bold text-slate-900">
-                Kurva Panjang / Tinggi Badan menurut Umur (TB/U) — Standar WHO
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Area hijau menandakan pita deviasi batas tinggi badan normal (-2 SD s/d +2 SD).
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-800 font-medium bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200/60">
-                <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                Status: {activeChild.stuntingStatus} ({activeChild.height} cm)
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50/70 rounded-2xl p-4 sm:p-6 border border-slate-200/70 overflow-x-auto">
-            <svg viewBox="0 0 680 230" className="w-full h-64 overflow-visible min-w-[580px]" fill="none">
-              <line x1="40" y1="30" x2="660" y2="30" stroke="#E2E8F0" strokeDasharray="3 3" />
-              <line x1="40" y1="80" x2="660" y2="80" stroke="#E2E8F0" strokeDasharray="3 3" />
-              <line x1="40" y1="130" x2="660" y2="130" stroke="#E2E8F0" strokeDasharray="3 3" />
-              <line x1="40" y1="180" x2="660" y2="180" stroke="#CBD5E1" />
-
-              <path d="M40,170 Q220,130 380,85 T660,45 L660,135 Q400,165 220,185 T40,205 Z" fill="#D1FAE5" opacity="0.85" />
-              <path d="M40,170 Q220,130 380,85 T660,45" stroke="#86EFAC" strokeWidth="1.5" strokeDasharray="3 2" />
-              <path d="M40,205 Q220,185 400,165 T660,135" stroke="#86EFAC" strokeWidth="1.5" strokeDasharray="3 2" />
-
-              <path
-                d="M40,190 L140,175 L240,155 L340,135 L440,118 L540,98"
-                stroke="#059669"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                fill="none"
-              />
-
-              {[
-                { cx: 540, cy: 98, val: `${activeChild.height} cm` },
-              ].map((p, i) => (
-                <g key={i}>
-                  <circle cx={p.cx} cy={p.cy} r="6" fill="#059669" stroke="#FFFFFF" strokeWidth="2.5" />
-                  <text x={p.cx} y={p.cy - 12} textAnchor="middle" fill="#0F172A" fontSize="11" fontWeight="bold">
-                    {p.val}
-                  </text>
-                </g>
-              ))}
-
-              <text x="40" y="228" fill="#64748B" fontSize="10">0 Bln</text>
-              <text x="140" y="228" fill="#64748B" fontSize="10">3 Bln</text>
-              <text x="240" y="228" fill="#64748B" fontSize="10">6 Bln</text>
-              <text x="340" y="228" fill="#64748B" fontSize="10">9 Bln</text>
-              <text x="440" y="228" fill="#64748B" fontSize="10">12 Bln</text>
-              <text x="540" y="228" fill="#64748B" fontSize="10">18 Bln</text>
-              <text x="640" y="228" fill="#64748B" fontSize="10">24 Bln</text>
-            </svg>
-          </div>
-        </div>
-      )}
+      <FuzzyGrowthChart
+        child={activeChild}
+        exams={exams}
+        metric={activeCurveTab === "imt" ? "imt" : activeCurveTab === "tb" ? "pb" : "bb"}
+        role="parent"
+      />
     </div>
   );
 }

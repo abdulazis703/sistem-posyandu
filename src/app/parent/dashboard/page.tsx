@@ -4,9 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import useChildrenData from "@/app/hooks/useChildrenData";
 import { getCurrentUser, UserProfile } from "@/lib/supabase";
-import { StuntingBadge } from "@/components/ui/badge";
+import { StuntingBadge, NutritionBadge } from "@/components/ui/badge";
 import { TumbuhKuLoader } from "@/components/ui/TumbuhKuLoader";
 import { calculateDetailedAge } from "@/lib/ageHelper";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 export default function ParentDashboardPage() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -26,9 +27,10 @@ export default function ParentDashboardPage() {
     };
   }, []);
 
-  // Auth-First Query Gating + Filter eksplisit parent_id
+  // Auth-First Query Gating + Filter eksplisit parent_id (fallback parent-1 pada mode lokal)
+  const resolvedParentId = currentUser?.id || "parent-1";
   const { children: myChildren, loading: loadingChildren } = useChildrenData({
-    parentId: currentUser?.id ?? "",
+    parentId: resolvedParentId,
     enabled: !loadingUser,
   });
 
@@ -36,7 +38,7 @@ export default function ParentDashboardPage() {
 
   const displayName = loadingUser
     ? "..."
-    : currentUser?.fullName || "Orang Tua";
+    : currentUser?.fullName || myChildren[0]?.parentName || "Sari Rahmawati";
 
   const displayPosyandu =
     myChildren[0]?.posyandu ||
@@ -150,8 +152,8 @@ export default function ParentDashboardPage() {
                 {isLoading
                   ? "Memuat data balita..."
                   : myChildren.length > 0
-                  ? "Semua aktif terpantau"
-                  : "Belum ada balita terdaftar"}
+                    ? "Semua aktif terpantau"
+                    : "Belum ada balita terdaftar"}
               </span>
             </div>
           </div>
@@ -250,91 +252,108 @@ export default function ParentDashboardPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {myChildren.map((child) => (
-              <div
-                key={child.id}
-                className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-start justify-between pb-4 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center border border-emerald-200">
-                        {child.name.slice(0, 2).toUpperCase()}
+            {myChildren.map((child) => {
+              const fuzzy = analyzeGrowthFuzzy({
+                ageMonths: child.ageMonths,
+                gender: child.gender || "L",
+                weightKg: child.weight,
+                heightCm: child.height,
+              });
+
+              return (
+                <div
+                  key={child.id}
+                  className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start justify-between pb-4 border-b border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center border border-emerald-200">
+                          {child.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <h3 className="font-heading text-base font-bold text-slate-900">
+                            {child.name}
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            {calculateDetailedAge(child.birthDate).textLong} ({child.ageMonths} Bulan) •{" "}
+                            {child.gender === "L" ? "Laki-laki" : "Perempuan"}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <h3 className="font-heading text-base font-bold text-slate-900">
-                          {child.name}
-                        </h3>
-                        <p className="text-xs text-slate-500">
-                          {calculateDetailedAge(child.birthDate).textLong} ({child.ageMonths} Bulan) •{" "}
-                          {child.gender === "L" ? "Laki-laki" : "Perempuan"}
-                        </p>
+
+                      <NutritionBadge status={fuzzy.statusGizi.pbu} />
+                    </div>
+
+                    {/* 6 Variabel Status Gizi & Pertumbuhan */}
+                    <div className="grid grid-cols-3 gap-2 sm:gap-3 my-4">
+                      <div className="p-2 sm:p-3 bg-slate-50 rounded-xl text-center border border-slate-200/70">
+                        <span className="text-[11px] sm:text-xs text-slate-500 block truncate">Berat Badan</span>
+                        <span className="font-heading text-base sm:text-lg font-bold text-slate-900 mt-0.5 block">
+                          {child.weight} <span className="text-[10px] sm:text-xs font-normal text-slate-500">kg</span>
+                        </span>
+                        <div className="mt-1">
+                          <NutritionBadge status={fuzzy.statusGizi.bbu} className="text-[10px] px-2 py-0.5" />
+                        </div>
+                      </div>
+
+                      <div className="p-2 sm:p-3 bg-slate-50 rounded-xl text-center border border-slate-200/70">
+                        <span className="text-[11px] sm:text-xs text-slate-500 block truncate">Panjang Badan</span>
+                        <span className="font-heading text-base sm:text-lg font-bold text-slate-900 mt-0.5 block">
+                          {child.height} <span className="text-[10px] sm:text-xs font-normal text-slate-500">cm</span>
+                        </span>
+                        <div className="mt-1">
+                          <NutritionBadge status={fuzzy.statusGizi.pbu} className="text-[10px] px-2 py-0.5" />
+                        </div>
+                      </div>
+
+                      <div className="p-2 sm:p-3 bg-slate-50 rounded-xl text-center border border-slate-200/70">
+                        <span className="text-[11px] sm:text-xs text-slate-500 block truncate">IMT / Usia</span>
+                        <span className="font-heading text-base sm:text-lg font-bold text-emerald-700 mt-0.5 block">
+                          {fuzzy.imt.toFixed(1)} <span className="text-[10px] sm:text-xs font-normal text-slate-500">kg/m²</span>
+                        </span>
+                        <div className="mt-1">
+                          <NutritionBadge status={fuzzy.statusGizi.imtu} className="text-[10px] px-2 py-0.5" />
+                        </div>
                       </div>
                     </div>
 
-                    <StuntingBadge status={child.stuntingStatus} />
+                    {/* Ringkasan Input Antropometri */}
+                    <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200/60 flex items-center justify-between text-xs text-slate-600 mb-3">
+                      <span>Klasifikasi Input:</span>
+                      <span className="font-medium">
+                        PB: <strong className="text-slate-800">{fuzzy.inputClassification.panjangBadan}</strong> • BB: <strong className="text-slate-800">{fuzzy.inputClassification.beratBadan}</strong> • IMT: <strong className="text-slate-800">{fuzzy.inputClassification.imt}</strong>
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-slate-500 space-y-1">
+                      <p>
+                        Terakhir ditimbang: <strong className="text-slate-800">{child.lastExamDate}</strong>
+                      </p>
+                      <p>
+                        Posyandu: <strong className="text-slate-800">{child.posyandu}</strong>
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Metrics */}
-                  <div className="grid grid-cols-3 gap-2 sm:gap-3 my-4">
-                    <div className="p-2 sm:p-3 bg-slate-50 rounded-xl text-center border border-slate-200/70">
-                      <span className="text-[11px] sm:text-xs text-slate-500 block truncate">Berat Badan</span>
-                      <span className="font-heading text-base sm:text-lg font-bold text-slate-900 mt-0.5 block">
-                        {child.weight} <span className="text-[10px] sm:text-xs font-normal text-slate-500">kg</span>
-                      </span>
-                      <span className="text-[11px] sm:text-xs text-emerald-700 font-semibold truncate block">
-                        {child.wastingStatus}
-                      </span>
-                    </div>
-
-                    <div className="p-2 sm:p-3 bg-slate-50 rounded-xl text-center border border-slate-200/70">
-                      <span className="text-[11px] sm:text-xs text-slate-500 block truncate">Tinggi Badan</span>
-                      <span className="font-heading text-base sm:text-lg font-bold text-slate-900 mt-0.5 block">
-                        {child.height} <span className="text-[10px] sm:text-xs font-normal text-slate-500">cm</span>
-                      </span>
-                      <span className="text-[11px] sm:text-xs text-emerald-700 font-semibold truncate block">
-                        {child.stuntingStatus}
-                      </span>
-                    </div>
-
-                    <div className="p-2 sm:p-3 bg-slate-50 rounded-xl text-center border border-slate-200/70">
-                      <span className="text-[11px] sm:text-xs text-slate-500 block truncate">Z-Score TB/U</span>
-                      <span className="font-heading text-base sm:text-lg font-bold text-emerald-700 mt-0.5 block">
-                        {child.zScoreTbU} <span className="text-[10px] sm:text-xs font-normal text-slate-500">SD</span>
-                      </span>
-                      <span className="text-[11px] sm:text-xs text-emerald-700 font-semibold truncate block">
-                        {child.stuntingStatus === "Normal" ? "Sesuai Usia" : "Perlu Pantau"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-slate-500 space-y-1">
-                    <p>
-                      Terakhir ditimbang: <strong className="text-slate-800">{child.lastExamDate}</strong>
-                    </p>
-                    <p>
-                      Posyandu: <strong className="text-slate-800">{child.posyandu}</strong>
-                    </p>
+                  <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
+                    <Link
+                      href="/parent/riwayat"
+                      className="text-xs font-semibold text-slate-600 hover:text-emerald-700"
+                    >
+                      Riwayat Pengukuran
+                    </Link>
+                    <Link
+                      href="/parent/grafik"
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-all flex items-center gap-1.5"
+                    >
+                      <span>Lihat Grafik</span>
+                      <span className="material-symbols-outlined text-[16px]">show_chart</span>
+                    </Link>
                   </div>
                 </div>
-
-                <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
-                  <Link
-                    href="/parent/riwayat"
-                    className="text-xs font-semibold text-slate-600 hover:text-emerald-700"
-                  >
-                    Riwayat Pengukuran
-                  </Link>
-                  <Link
-                    href="/parent/grafik"
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-all flex items-center gap-1.5"
-                  >
-                    <span>Lihat Grafik</span>
-                    <span className="material-symbols-outlined text-[16px]">show_chart</span>
-                  </Link>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

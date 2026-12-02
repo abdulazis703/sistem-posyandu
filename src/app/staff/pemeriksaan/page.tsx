@@ -3,8 +3,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import useChildrenData from "@/app/hooks/useChildrenData";
-import { recordMeasurement, uploadExaminationPhoto } from "@/lib/supabase/dataService";
+import { uploadExaminationPhoto } from "@/lib/supabase/dataService";
 import { calculateDetailedAge } from "@/lib/ageHelper";
+import { analyzeGrowthFuzzy, GrowthFuzzyResult } from "@/utils/fuzzyNutrition";
+import { NutritionBadge } from "@/components/ui/badge";
+import { ChildSearchCombobox } from "@/components/staff/ChildSearchCombobox";
+import { useTumbuhKu } from "@/context/TumbuhKuContext";
 
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
@@ -65,6 +69,7 @@ async function compressExaminationImage(file: File): Promise<Blob> {
 
 export default function CatatPemeriksaanPage() {
   const { children, loading: loadingChildren, refresh } = useChildrenData();
+  const { addExamination, showToast } = useTumbuhKu();
   const [selectedChildId, setSelectedChildId] = useState("");
   const [examDate, setExamDate] = useState(() => new Date().toISOString().split("T")[0]);
   const [weight, setWeight] = useState("10.8");
@@ -90,19 +95,25 @@ export default function CatatPemeriksaanPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [photoWarning, setPhotoWarning] = useState<string | null>(null);
 
+  const hasInitializedChild = useRef(false);
+
   useEffect(() => {
-    if (!selectedChildId && children.length > 0) {
+    if (!hasInitializedChild.current && !selectedChildId && children.length > 0) {
+      hasInitializedChild.current = true;
       setSelectedChildId(children[0].id);
     }
   }, [children, selectedChildId]);
 
-  const selectedChild = children.find((c) => c.id === selectedChildId) || children[0];
+  const selectedChild = children.find((c) => c.id === selectedChildId) || null;
 
   useEffect(() => {
     if (selectedChild) {
       setCompanionName(selectedChild.motherName || selectedChild.parentName || "");
       setCompanionPhone(selectedChild.motherPhone || "");
       setMethod(selectedChild.ageMonths < 24 ? "terlentang" : "berdiri");
+    } else {
+      setCompanionName("");
+      setCompanionPhone("");
     }
   }, [selectedChild?.id, selectedChild?.motherName, selectedChild?.parentName, selectedChild?.motherPhone, selectedChild?.ageMonths]);
 
@@ -166,14 +177,40 @@ export default function CatatPemeriksaanPage() {
     }
   };
 
-  // Dynamic preview calculation based on input
+  // Dynamic preview calculation based on input using Fuzzy Nutrition Logic
   const numWeight = parseFloat(weight) || 0;
   const numHeight = parseFloat(height) || 0;
-  const isStuntedPreview = numHeight > 0 && numHeight < 80;
+
+  const ageMonthsDecimal = selectedChild
+    ? (() => {
+      if (!selectedChild.birthDate) return selectedChild.ageMonths || 0;
+      const bDate = new Date(selectedChild.birthDate);
+      const eDate = new Date(examDate || new Date());
+      const diffMs = eDate.getTime() - bDate.getTime();
+      const months = diffMs / (1000 * 60 * 60 * 24 * 30.4375);
+      return Math.max(0, Math.min(60, Number(months.toFixed(1))));
+    })()
+    : 0;
+
+  const fuzzyResult: GrowthFuzzyResult | null =
+    selectedChild && numWeight > 0 && numHeight > 0
+      ? analyzeGrowthFuzzy({
+        ageMonths: ageMonthsDecimal,
+        gender: selectedChild.gender || "L",
+        weightKg: numWeight,
+        heightCm: numHeight,
+      })
+      : null;
+
+  const isStuntedPreview = fuzzyResult?.statusGizi.pbu === "Stunting";
 
   const handleSubmit = async (status: "validated" | "draft") => {
     if (!selectedChild) {
       setSubmitError("Pilih data balita terlebih dahulu.");
+      return;
+    }
+    if (numWeight <= 0 || numHeight <= 0) {
+      setSubmitError("Berat badan dan panjang/tinggi badan harus lebih besar dari 0.");
       return;
     }
 
@@ -194,41 +231,69 @@ export default function CatatPemeriksaanPage() {
         }
       }
 
-      const saveRes = await recordMeasurement({
+      const finalWeight = numWeight || selectedChild.weight;
+      const finalHeight = numHeight || selectedChild.height;
+      const computedFuzzy =
+        fuzzyResult ||
+        analyzeGrowthFuzzy({
+          ageMonths: ageMonthsDecimal,
+          gender: selectedChild.gender || "L",
+          weightKg: finalWeight,
+          heightCm: finalHeight,
+        });
+
+      const pbu = computedFuzzy.statusGizi.pbu;
+      const bbu = computedFuzzy.statusGizi.bbu;
+      const imtu = computedFuzzy.statusGizi.imtu;
+      const isStunted = pbu === "Stunting";
+      const isWasting = imtu === "Risiko Wasting";
+      const riskFlag =
+        isStunted || isWasting
+          ? "HIGH_RISK"
+          : bbu !== "Berat Badan Normal" || imtu !== "Gizi Baik"
+          ? "MODERATE_RISK"
+          : "NORMAL";
+
+      const saveRes = await addExamination({
         childId: selectedChild.id,
         posyanduId: selectedChild.posyanduId || "11111111-1111-1111-1111-111111111111",
         examDate,
-        ageInMonths: selectedChild.ageMonths,
-        weightKg: numWeight || selectedChild.weight,
-        heightCm: numHeight || selectedChild.height,
+        ageInMonths: ageMonthsDecimal,
+        weightKg: finalWeight,
+        heightCm: finalHeight,
         measurementMethod: method,
         headCircumferenceCm: parseFloat(headCirc) || undefined,
         lilaCm: parseFloat(lila) || undefined,
+        companionName: companionName.trim() || selectedChild.motherName || selectedChild.parentName,
+        companionRelation,
+        companionPhone: companionPhone.trim() || undefined,
         notes: notes.trim() || undefined,
         photoUrl: uploadedPhotoUrl,
         status,
         assessment: {
-          zScoreTbU: isStuntedPreview ? -2.45 : -0.8,
-          zScoreBbU: 0.15,
-          zScoreBbTb: 0.4,
-          stuntingStatus: isStuntedPreview ? "Pendek (Stunted)" : "Normal",
-          wastingStatus: "Gizi Baik (Normal)",
-          riskFlag: isStuntedPreview ? "MODERATE_RISK" : "NORMAL",
-          actionAdvice: isStuntedPreview
+          zScoreTbU: 0,
+          zScoreBbU: 0,
+          zScoreBbTb: 0,
+          stuntingStatus: pbu,
+          wastingStatus: imtu,
+          riskFlag,
+          actionAdvice: isStunted
             ? "Konseling gizi, pantau asupan protein hewani, dan evaluasi PMT."
-            : "Pertahankan pola makan seimbang dan penimbangan rutin bulanan.",
+            : isWasting
+              ? "Tingkatkan asupan energi & protein, pantau kenaikan berat badan mingguan."
+              : "Pertahankan pola makan seimbang dan penimbangan rutin bulanan.",
         },
       });
 
-      if (!saveRes.measurement) {
-        setSubmitError(
-          saveRes.error || "Gagal menyimpan hasil pemeriksaan ke database Supabase."
-        );
+      if (!saveRes.success) {
+        const errMsg = saveRes.error || "Gagal menyimpan hasil pemeriksaan.";
+        setSubmitError(errMsg);
+        showToast(errMsg, "error");
         return;
       }
 
-      if (saveRes.photoWarning) {
-        warningMessage = warningMessage || saveRes.photoWarning;
+      if (saveRes.warning) {
+        warningMessage = warningMessage || saveRes.warning;
       }
 
       if (warningMessage) {
@@ -237,6 +302,7 @@ export default function CatatPemeriksaanPage() {
 
       handleRemovePhoto();
       setSubmitted(true);
+      showToast("Hasil pemeriksaan berhasil disimpan & disinkronkan", "success");
       await refresh();
       setTimeout(() => setSubmitted(false), 4500);
     } catch (err) {
@@ -314,29 +380,17 @@ export default function CatatPemeriksaanPage() {
         {/* Left Column (8 cols): Input Fields */}
         <div className="lg:col-span-8 flex flex-col gap-6">
           <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-5">
-            {/* Step 1: Balita Selector */}
+            {/* Step 1: Balita Selector (Searchable Combobox) */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Pilih Balita yang Ditimbang *
               </label>
-              <select
-                value={selectedChild?.id || ""}
-                onChange={(e) => setSelectedChildId(e.target.value)}
-                disabled={loadingChildren || children.length === 0}
-                className="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer disabled:opacity-60"
-              >
-                {loadingChildren ? (
-                  <option value="">Memuat daftar balita...</option>
-                ) : children.length === 0 ? (
-                  <option value="">Belum ada data balita terdaftar</option>
-                ) : (
-                  children.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.gender === "L" ? "Laki-laki" : "Perempuan"}, {c.ageMonths} Bulan) - Wali: {c.parentName}
-                    </option>
-                  ))
-                )}
-              </select>
+              <ChildSearchCombobox
+                childrenList={children}
+                selectedChildId={selectedChildId}
+                onSelect={(id) => setSelectedChildId(id)}
+                loading={loadingChildren}
+              />
             </div>
 
             {/* Child Selected Mini Profile */}
@@ -389,22 +443,20 @@ export default function CatatPemeriksaanPage() {
                   <button
                     type="button"
                     onClick={() => setMethod("terlentang")}
-                    className={`h-full rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                      method === "terlentang"
+                    className={`h-full rounded-xl text-xs font-semibold border transition-all cursor-pointer ${method === "terlentang"
                         ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     Terlentang (&lt; 24 bln)
                   </button>
                   <button
                     type="button"
                     onClick={() => setMethod("berdiri")}
-                    className={`h-full rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                      method === "berdiri"
+                    className={`h-full rounded-xl text-xs font-semibold border transition-all cursor-pointer ${method === "berdiri"
                         ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     Berdiri (≥ 24 bln)
                   </button>
@@ -690,11 +742,11 @@ export default function CatatPemeriksaanPage() {
                   <span className="material-symbols-outlined text-[20px]">analytics</span>
                 </div>
                 <h3 className="font-heading text-sm font-bold text-slate-900">
-                  Kalkulasi Otomatis Z-Score
+                  Analisis Fuzzy Status Gizi
                 </h3>
               </div>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200/60">
-                WHO 2006
+                Fuzzy Logic WHO
               </span>
             </div>
 
@@ -714,55 +766,126 @@ export default function CatatPemeriksaanPage() {
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-semibold text-slate-900 block">TB/U (Tinggi Badan/Umur)</span>
-                  <span className="text-xs text-slate-500">Deteksi Risiko Stunting</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-sm font-bold text-slate-900 block">
-                    {isStuntedPreview ? "-2.45 SD" : "-0.80 SD"}
-                  </span>
-                  <span className={`text-xs font-semibold ${isStuntedPreview ? "text-rose-700" : "text-emerald-700"}`}>
-                    {isStuntedPreview ? "Pendek (Stunted)" : "Normal"}
-                  </span>
+              {/* 3 Variabel Klasifikasi Input Antropometri */}
+              <div className="pt-2">
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                  1. Klasifikasi Nilai Input
+                </p>
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 block">Panjang Badan</span>
+                      <span className="text-[11px] text-slate-500">{numHeight > 0 ? `${numHeight} cm` : "-"}</span>
+                    </div>
+                    <div>
+                      <NutritionBadge status={fuzzyResult?.inputClassification.panjangBadan || "-"} />
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 block">Berat Badan</span>
+                      <span className="text-[11px] text-slate-500">{numWeight > 0 ? `${numWeight} kg` : "-"}</span>
+                    </div>
+                    <div>
+                      <NutritionBadge status={fuzzyResult?.inputClassification.beratBadan || "-"} />
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 block">IMT (Indeks Massa Tubuh)</span>
+                      <span className="text-[11px] text-slate-500">
+                        {fuzzyResult ? `${fuzzyResult.imt.toFixed(1)} kg/m²` : "-"}
+                      </span>
+                    </div>
+                    <div>
+                      <NutritionBadge status={fuzzyResult?.inputClassification.imt || "-"} />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-semibold text-slate-900 block">BB/U (Berat Badan/Umur)</span>
-                  <span className="text-xs text-slate-500">Status Berat Badan</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-sm font-bold text-slate-900 block">+0.15 SD</span>
-                  <span className="text-xs font-semibold text-emerald-700">Berat Badan Normal</span>
-                </div>
-              </div>
+              {/* 3 Variabel Output Status Gizi Fuzzy */}
+              <div className="pt-2">
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                  2. Status Gizi &amp; Pertumbuhan
+                </p>
+                <div className="space-y-2">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 block">Status PB/U</span>
+                      <span className="text-[11px] text-slate-500">Panjang Badan / Usia</span>
+                    </div>
+                    <div>
+                      <NutritionBadge status={fuzzyResult?.statusGizi.pbu || "-"} />
+                    </div>
+                  </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-semibold text-slate-900 block">BB/TB (Berat per Tinggi)</span>
-                  <span className="text-xs text-slate-500">Deteksi Wasting / Kurus</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-sm font-bold text-slate-900 block">+0.40 SD</span>
-                  <span className="text-xs font-semibold text-emerald-700">Gizi Baik</span>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 block">Status BB/U</span>
+                      <span className="text-[11px] text-slate-500">Berat Badan / Usia</span>
+                    </div>
+                    <div>
+                      <NutritionBadge status={fuzzyResult?.statusGizi.bbu || "-"} />
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-900 block">Status IMT/U</span>
+                      <span className="text-[11px] text-slate-500">Indeks Massa Tubuh / Usia</span>
+                    </div>
+                    <div>
+                      <NutritionBadge status={fuzzyResult?.statusGizi.imtu || "-"} />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className={`p-4 rounded-xl border ${isStuntedPreview ? "bg-rose-50 border-rose-200/80 text-rose-900" : "bg-emerald-50 border-emerald-200/70 text-emerald-900"}`}>
+            {/* Advice card */}
+            <div
+              className={`p-4 rounded-xl border ${!fuzzyResult
+                  ? "bg-slate-50 border-slate-200/80 text-slate-700"
+                  : fuzzyResult.statusGizi.pbu === "Stunting" || fuzzyResult.statusGizi.imtu === "Risiko Wasting"
+                    ? "bg-rose-50 border-rose-200/80 text-rose-900"
+                    : fuzzyResult.statusGizi.bbu !== "Berat Badan Normal" || fuzzyResult.statusGizi.imtu !== "Gizi Baik"
+                      ? "bg-amber-50 border-amber-200/80 text-amber-900"
+                      : "bg-emerald-50 border-emerald-200/70 text-emerald-900"
+                }`}
+            >
               <div className="flex items-center gap-2 font-bold text-xs">
                 <span className="material-symbols-outlined text-[18px]">
-                  {isStuntedPreview ? "warning" : "verified"}
+                  {!fuzzyResult
+                    ? "person_search"
+                    : fuzzyResult.statusGizi.pbu === "Stunting" || fuzzyResult.statusGizi.imtu === "Risiko Wasting"
+                      ? "warning"
+                      : fuzzyResult.statusGizi.bbu !== "Berat Badan Normal"
+                        ? "info"
+                        : "verified"}
                 </span>
-                <span>{isStuntedPreview ? "Atensi Klinis: Indikasi Stunting" : "Pertumbuhan Sesuai Usia"}</span>
+                <span>
+                  {!fuzzyResult
+                    ? "Menunggu Pilihan Balita"
+                    : fuzzyResult.statusGizi.pbu === "Stunting"
+                      ? "Atensi Klinis: Indikasi Stunting"
+                      : fuzzyResult.statusGizi.imtu === "Risiko Wasting"
+                        ? "Atensi Klinis: Risiko Wasting"
+                        : fuzzyResult.statusGizi.bbu !== "Berat Badan Normal"
+                          ? "Perhatian: Pantau Tren Kenaikan BB"
+                          : "Pertumbuhan Sesuai Standar Usia"}
+                </span>
               </div>
               <p className="text-xs mt-1 text-slate-600 leading-relaxed">
-                {isStuntedPreview
-                  ? "Tinggi anak berada di bawah ambang batas rujukan (-2 SD). Dianjurkan konseling gizi dan evaluasi PMT oleh Bidan."
-                  : "Semua indikator pertumbuhan berada dalam rentang deviasi baku normal WHO."}
+                {!fuzzyResult
+                  ? "Pilih balita pada kolom pencarian dan masukkan data berat serta panjang/tinggi badan untuk melihat hasil analisis fuzzy."
+                  : fuzzyResult.statusGizi.pbu === "Stunting"
+                    ? "Panjang/tinggi anak berada di bawah ambang batas rujukan normal. Dianjurkan konseling gizi dan evaluasi PMT oleh Bidan."
+                    : fuzzyResult.statusGizi.imtu === "Risiko Wasting"
+                      ? "Indeks massa tubuh anak di bawah standar. Perlu intervensi asupan tinggi kalori dan protein hewani."
+                      : "Semua indikator pertumbuhan berada dalam batas normal sistem inferensi fuzzy standar Kemenkes RI & WHO."}
               </p>
             </div>
           </div>

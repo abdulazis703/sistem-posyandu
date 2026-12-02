@@ -3,16 +3,20 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { mockParents } from "@/lib/mockData";
 import { calculateDetailedAge } from "@/lib/ageHelper";
+import { useTumbuhKu } from "@/context/TumbuhKuContext";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
+import { NutritionBadge } from "@/components/ui/badge";
 
 export default function TambahBalitaPage() {
   const router = useRouter();
+  const { addChildWithFamily, showToast } = useTumbuhKu();
+
   const [childName, setChildName] = useState("");
   const [nik, setNik] = useState("");
   const [birthDate, setBirthDate] = useState("2023-04-12");
   const [gender, setGender] = useState<"L" | "P">("L");
-  const [posyandu, setPosyandu] = useState("Posyandu Melati 04 (RW 04)");
+  const [posyandu, setPosyandu] = useState("Posyandu Melati 04 (RW 04, Kel. Sukamaju)");
   const [birthWeight, setBirthWeight] = useState("3.2");
   const [birthHeight, setBirthHeight] = useState("49.5");
   const [isPrematur, setIsPrematur] = useState(false);
@@ -28,31 +32,105 @@ export default function TambahBalitaPage() {
   const [fatherPhone, setFatherPhone] = useState("081298765431");
 
   // Hubungan Keluarga & Pihak yang Bertanggung Jawab / Pengasuh
-  const [primaryRelation, setPrimaryRelation] = useState("Ibu Kandung");
   const [caregiverName, setCaregiverName] = useState("");
   const [caregiverRelation, setCaregiverRelation] = useState("Nenek");
   const [caregiverPhone, setCaregiverPhone] = useState("");
 
-  const [selectedParentId, setSelectedParentId] = useState(mockParents[0].id);
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
   // Perhitungan umur otomatis secara presisi (Tahun, Bulan, Hari)
   const computedAge = calculateDetailedAge(birthDate);
 
-  const selectedParent =
-    mockParents.find((p) => p.id === selectedParentId) || mockParents[0];
+  const numWeight = parseFloat(birthWeight) || 0;
+  const numHeight = parseFloat(birthHeight) || 0;
+  const decimalAgeMonths = (() => {
+    const bDate = new Date(birthDate);
+    if (isNaN(bDate.getTime())) return 0;
+    const diffMs = Date.now() - bDate.getTime();
+    return Math.max(0, Math.min(60, Number((diffMs / (1000 * 60 * 60 * 24 * 30.4375)).toFixed(1))));
+  })();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const initialFuzzy =
+    numWeight > 0 && numHeight > 0
+      ? analyzeGrowthFuzzy({
+          ageMonths: decimalAgeMonths,
+          gender,
+          weightKg: numWeight,
+          heightCm: numHeight,
+        })
+      : null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+
+    if (!childName.trim()) {
+      setFormError("Nama Lengkap Balita wajib diisi.");
+      return;
+    }
+    if (!nik.trim() || nik.trim().length < 10) {
+      setFormError("NIK Balita wajib diisi minimal 10 digit angka.");
+      return;
+    }
+    if (!birthDate) {
+      setFormError("Tanggal Lahir balita wajib diisi.");
+      return;
+    }
+    if (!posyandu.trim()) {
+      setFormError("Posyandu Binaan wajib dipilih.");
+      return;
+    }
+    if (numWeight <= 0 || numHeight <= 0) {
+      setFormError("Berat Lahir (BBL) dan Panjang Lahir (PBL) harus lebih besar dari 0.");
+      return;
+    }
+    if (!motherName.trim() || !fatherName.trim()) {
+      setFormError("Data nama Ibu Kandung dan Bapak Kandung wajib diisi.");
+      return;
+    }
+
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await addChildWithFamily({
+        childName: childName.trim(),
+        nik: nik.trim(),
+        birthDate,
+        ageMonths: computedAge.totalMonths,
+        gender,
+        posyandu,
+        birthWeightKg: numWeight,
+        birthHeightCm: numHeight,
+        isPrematur,
+        gestationalAgeWeeks: isPrematur ? gestationalWeeks : 40,
+        motherName: motherName.trim(),
+        motherNik: motherNik.trim(),
+        motherPhone: motherPhone.trim(),
+        fatherName: fatherName.trim(),
+        fatherNik: fatherNik.trim(),
+        fatherPhone: fatherPhone.trim(),
+        caregiverName: caregiverName.trim(),
+        caregiverRelation,
+        caregiverPhone: caregiverPhone.trim(),
+      });
+
+      if (!res.success) {
+        setFormError(res.error || "Gagal menyimpan data balita.");
+        showToast(res.error || "Gagal menyimpan data balita.", "error");
+        return;
+      }
+
       setSuccess(true);
-      setTimeout(() => {
-        router.push("/staff/balita");
-      }, 1200);
-    }, 800);
+      showToast("Data balita berhasil disimpan", "success");
+      router.push("/staff/balita");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan data balita.";
+      setFormError(msg);
+      showToast(msg, "error");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -104,6 +182,13 @@ export default function TambahBalitaPage() {
           <div className="w-2 h-7 rounded-full bg-emerald-600"></div>
         </div>
       </div>
+
+      {formError && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-3 text-rose-900">
+          <span className="material-symbols-outlined text-[22px] text-rose-600 shrink-0">error</span>
+          <p className="text-xs font-medium">{formError}</p>
+        </div>
+      )}
 
       {success && (
         <div className="p-4 bg-[#dcfce7] border border-[#86efac] rounded-xl flex items-center gap-3 text-[#14532d] animate-in fade-in">
@@ -320,7 +405,7 @@ export default function TambahBalitaPage() {
                     className="w-32 h-9 px-3 bg-white border border-[#cbd5e1] rounded-lg text-xs"
                   />
                   <span className="text-[10px] text-[#6f7a6e] block mt-1">
-                    Koreksi usia (Corrected Age) akan otomatis dihitung untuk Z-Score WHO.
+                    Koreksi usia (Corrected Age) akan otomatis disesuaikan untuk analisis pertumbuhan.
                   </span>
                 </div>
               )}
@@ -452,6 +537,21 @@ export default function TambahBalitaPage() {
                 className="w-full h-10 px-3 bg-white border border-amber-200 rounded-lg text-xs"
               />
             </div>
+
+            {/* Preview Status Gizi Awal (Fuzzy Logic) */}
+            {initialFuzzy && (
+              <div className="p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-200/70 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-emerald-950">Estimasi Status Awal (Fuzzy Logic)</span>
+                  <span className="text-[11px] font-semibold text-emerald-800">{initialFuzzy.dominantAgeGroup}</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <NutritionBadge status={initialFuzzy.statusGizi.pbu} />
+                  <NutritionBadge status={initialFuzzy.statusGizi.bbu} />
+                  <NutritionBadge status={initialFuzzy.statusGizi.imtu} />
+                </div>
+              </div>
+            )}
 
             {/* Submit Button */}
             <div className="pt-2">

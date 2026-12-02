@@ -4,6 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, signOut } from "@/lib/supabase";
+import { setDemoUser } from "@/lib/localStore";
 import { TumbuhKuLoader } from "@/components/ui/TumbuhKuLoader";
 
 function LoginContent() {
@@ -134,6 +135,28 @@ function LoginContent() {
             'Akun tersebut adalah akun Orang Tua / Wali. Silakan masuk melalui tab "Orang Tua / Wali".'
           );
           return;
+        }
+
+        // Simpan sesi demo lokal agar role & data akun orang tua/petugas tersinkron persisten
+        if (role === "parent") {
+          const isSiti = cleanId.includes("siti");
+          setDemoUser({
+            id: isSiti ? "parent-2" : "parent-1",
+            email: isSiti ? "ibu.siti@example.com" : "sari.rahmawati@gmail.com",
+            phone: isSiti ? "081234567891" : "081234567890",
+            role: "parent",
+            fullName: isSiti ? "Siti Aminah" : "Sari Rahmawati",
+            posyandu: isSiti ? "Posyandu Melati 01" : "Posyandu Melati 04",
+            nik: isSiti ? "3515012345670001" : "3201294829340001",
+          });
+        } else {
+          setDemoUser({
+            id: "staff-demo",
+            email: cleanId.includes("@") ? cleanId : "kader.budi@example.com",
+            role: "staff",
+            fullName: "Kader Posyandu",
+            posyandu: "Posyandu Melati 01 s/d 04",
+          });
         }
 
         // Fallback demo redirect

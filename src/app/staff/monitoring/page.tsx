@@ -1,30 +1,57 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import useChildrenData from "@/app/hooks/useChildrenData";
-import { StuntingBadge } from "@/components/ui/badge";
+import { Child } from "@/lib/mockData";
+import { Badge } from "@/components/ui/badge";
 import { calculateDetailedAge } from "@/lib/ageHelper";
+import { analyzeGrowthFuzzy, GrowthFuzzyResult } from "@/utils/fuzzyNutrition";
+
+interface MonitoredChild {
+  child: Child;
+  fuzzy: GrowthFuzzyResult;
+  isStunting: boolean;
+  isUnderweight: boolean;
+  isWasting: boolean;
+}
 
 export default function MonitoringTindakLanjutPage() {
   const { children, loading } = useChildrenData();
   const [activeTab, setActiveTab] = useState<"urgent" | "pmt">("urgent");
 
-  const atRiskChildren = children.filter(
-    (c) =>
-      c.riskFlag !== "NORMAL" ||
-      c.stuntingStatus.includes("Pendek") ||
-      c.wastingStatus.includes("Kurang") ||
-      c.wastingStatus.includes("Buruk")
+  const monitoredChildren = useMemo<MonitoredChild[]>(() => {
+    return children
+      .filter((c) => c.weight > 0 && c.height > 0)
+      .map((child) => {
+        const fuzzy = analyzeGrowthFuzzy({
+          ageMonths: child.ageMonths,
+          gender: child.gender || "L",
+          weightKg: child.weight,
+          heightCm: child.height,
+        });
+        const isStunting = fuzzy.statusGizi.pbu === "Stunting";
+        const isUnderweight = fuzzy.statusGizi.bbu === "Risiko Berat Badan Kurang";
+        const isWasting = fuzzy.statusGizi.imtu === "Risiko Wasting";
+        return { child, fuzzy, isStunting, isUnderweight, isWasting };
+      });
+  }, [children]);
+
+  const atRiskChildren = useMemo(
+    () =>
+      monitoredChildren.filter(
+        (item) => item.isStunting || item.isUnderweight || item.isWasting
+      ),
+    [monitoredChildren]
   );
 
-  const pmtChildren = atRiskChildren.filter(
-    (c) =>
-      c.wastingStatus.includes("Kurang") ||
-      c.wastingStatus.includes("Buruk") ||
-      c.stuntingStatus.includes("Pendek")
+  const pmtChildren = useMemo(
+    () =>
+      atRiskChildren.filter(
+        (item) => item.isStunting || item.isUnderweight || item.isWasting
+      ),
+    [atRiskChildren]
   );
-  const pmtCount = pmtChildren.length;
 
   const displayedRows = activeTab === "pmt" ? pmtChildren : atRiskChildren;
 
@@ -42,12 +69,12 @@ export default function MonitoringTindakLanjutPage() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Pantau balita dengan risiko gagal tumbuh, pemberian makanan tambahan (PMT), dan tindak lanjut Puskesmas.
+            Pantau balita dengan indikasi Stunting, Risiko Berat Badan Kurang, atau Risiko Wasting berdasarkan evaluasi Fuzzy Logic.
           </p>
         </div>
 
         <button
-          onClick={() => alert("Mengunduh form rekapitulasi monitoring stunting...")}
+          onClick={() => alert("Mengunduh form rekapitulasi monitoring...")}
           className="px-4 py-2.5 bg-white border border-slate-200/90 text-xs font-semibold text-slate-700 hover:text-emerald-700 hover:bg-slate-50 rounded-xl shadow-xs transition-all flex items-center gap-2 self-start sm:self-auto cursor-pointer"
         >
           <span className="material-symbols-outlined text-[18px] text-slate-500">download</span>
@@ -71,7 +98,7 @@ export default function MonitoringTindakLanjutPage() {
             Dalam Program PMT
           </span>
           <p className="font-heading text-3xl lg:text-4xl font-extrabold text-emerald-700">
-            {loading ? "..." : pmtCount}
+            {loading ? "..." : pmtChildren.length}
           </p>
         </div>
       </div>
@@ -99,21 +126,21 @@ export default function MonitoringTindakLanjutPage() {
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">lunch_dining</span>
-          <span>Intervensi PMT Berjalan ({pmtCount})</span>
+          <span>Intervensi PMT Berjalan ({pmtChildren.length})</span>
         </button>
       </div>
 
       {/* Table List */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left border-collapse">
+          <table className="w-full min-w-[1040px] text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 text-slate-500 uppercase text-xs font-semibold border-b border-slate-100">
                 <th className="py-3.5 px-5 align-middle whitespace-nowrap min-w-[200px]">Nama Balita &amp; NIK</th>
                 <th className="py-3.5 px-4 align-middle whitespace-nowrap min-w-[120px]">Usia</th>
                 <th className="py-3.5 px-4 align-middle whitespace-nowrap min-w-[170px]">Orang Tua / Kontak</th>
-                <th className="py-3.5 px-4 align-middle whitespace-nowrap min-w-[160px]">Hasil Antropometri</th>
-                <th className="py-3.5 px-4 align-middle whitespace-nowrap min-w-[150px]">Status &amp; Klasifikasi</th>
+                <th className="py-3.5 px-4 align-middle whitespace-nowrap min-w-[220px]">Hasil Antropometri</th>
+                <th className="py-3.5 px-4 align-middle whitespace-nowrap min-w-[220px]">Status &amp; Klasifikasi</th>
                 <th className="py-3.5 px-4 align-middle min-w-[220px]">Rencana Tindak Lanjut</th>
                 <th className="py-3.5 px-5 align-middle whitespace-nowrap text-right min-w-[120px]">Aksi</th>
               </tr>
@@ -132,8 +159,14 @@ export default function MonitoringTindakLanjutPage() {
                   </td>
                 </tr>
               ) : (
-                displayedRows.map((c) => {
+                displayedRows.map(({ child: c, fuzzy, isStunting, isUnderweight, isWasting }) => {
                   const ageDetail = calculateDetailedAge(c.birthDate);
+                  const followUpPlan = isStunting
+                    ? "Konseling PMT Biskuit 90 Hari + Evaluasi Puskesmas"
+                    : isWasting
+                    ? "Intervensi Pangan Tinggi Kalori & Protein Hewani"
+                    : "Pemantauan Kenaikan BB & Konseling MP-ASI";
+
                   return (
                     <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-5 align-middle">
@@ -147,28 +180,50 @@ export default function MonitoringTindakLanjutPage() {
                           </div>
                         </div>
                       </td>
+
                       <td className="py-3.5 px-4 align-middle whitespace-nowrap">
                         <span className="font-semibold text-slate-900 text-sm block">{c.ageMonths} Bulan</span>
                         <span className="text-xs text-slate-500 block">{ageDetail.textBadge}</span>
                       </td>
+
                       <td className="py-3.5 px-4 align-middle whitespace-nowrap">
                         <p className="font-medium text-slate-900 text-sm">{c.parentName}</p>
                         <span className="text-xs text-slate-500 block">{c.posyandu}</span>
                       </td>
+
                       <td className="py-3.5 px-4 align-middle whitespace-nowrap">
                         <p className="font-semibold text-slate-900 text-sm">
                           {c.weight} kg / {c.height} cm
                         </p>
-                        <span className="text-xs text-rose-700 font-medium block">
-                          Z-Score: {c.zScoreTbU} SD
+                        <span className="text-xs text-slate-600 font-medium block mt-0.5">
+                          IMT: {fuzzy.imt.toFixed(1)} kg/m² • PB: {fuzzy.inputClassification.panjangBadan}, BB: {fuzzy.inputClassification.beratBadan}
                         </span>
                       </td>
+
                       <td className="py-3.5 px-4 align-middle whitespace-nowrap">
-                        <StuntingBadge status={c.stuntingStatus} />
+                        <div className="flex flex-col items-start gap-1.5">
+                          {isStunting && (
+                            <Badge variant="danger" className="whitespace-nowrap">
+                              PB/U: {fuzzy.statusGizi.pbu}
+                            </Badge>
+                          )}
+                          {isUnderweight && (
+                            <Badge variant="warning" className="whitespace-nowrap">
+                              BB/U: {fuzzy.statusGizi.bbu}
+                            </Badge>
+                          )}
+                          {isWasting && (
+                            <Badge variant="warning" className="whitespace-nowrap">
+                              IMT/U: {fuzzy.statusGizi.imtu}
+                            </Badge>
+                          )}
+                        </div>
                       </td>
+
                       <td className="py-3.5 px-4 align-middle text-xs text-slate-600 leading-relaxed">
-                        Konseling PMT Biskuit 90 Hari + Evaluasi Puskesmas
+                        {followUpPlan}
                       </td>
+
                       <td className="py-3.5 px-5 align-middle whitespace-nowrap text-right">
                         <Link
                           href={`/staff/balita/${c.id}`}

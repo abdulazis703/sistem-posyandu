@@ -4,11 +4,11 @@ import React, { useState, use, useEffect } from "react";
 import Link from "next/link";
 import { Child, ExamRecord } from "@/lib/mockData";
 import { getChildById, getChildExamRecords } from "@/lib/supabase/dataService";
-import { StuntingBadge } from "@/components/ui/badge";
-import { ImtGrowthChart } from "@/components/growth/ImtGrowthChart";
+import { NutritionBadge } from "@/components/ui/badge";
+import { FuzzyGrowthChart } from "@/components/growth/FuzzyGrowthChart";
 import MonthlyGrowthHistory from "@/components/growth/MonthlyGrowthHistory";
-import { calculateImt, assessImt } from "@/lib/imtStandards";
 import { calculateDetailedAge } from "@/lib/ageHelper";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 export default function DetailBalitaPetugasPage({
   params,
@@ -90,8 +90,12 @@ export default function DetailBalitaPetugasPage({
     );
   }
 
-  const childImt = calculateImt(child.weight, child.height);
-  const childImtAssessment = assessImt(childImt, child.ageMonths || 18, child.gender || "L");
+  const fuzzy = analyzeGrowthFuzzy({
+    ageMonths: child.ageMonths,
+    gender: child.gender || "L",
+    weightKg: child.weight,
+    heightCm: child.height,
+  });
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-6 sm:gap-8 max-w-[1440px] mx-auto w-full">
@@ -138,7 +142,7 @@ export default function DetailBalitaPetugasPage({
               <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
                 {child.gender === "L" ? "Laki-laki" : "Perempuan"}
               </span>
-              <StuntingBadge status={child.stuntingStatus} />
+              <NutritionBadge status={fuzzy.statusGizi.pbu} />
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-500">
               <span>NIK: <strong className="text-slate-800 font-semibold">{child.nik}</strong></span>
@@ -169,8 +173,16 @@ export default function DetailBalitaPetugasPage({
           <p className="font-heading text-2xl font-extrabold text-[#0b1c30] mt-1">
             {child.weight} <span className="text-xs font-normal text-[#6f7a6e]">kg</span>
           </p>
-          <span className="text-xs text-[#15803d] font-semibold mt-0.5 block">
-            Z-Score BB/U: {child.zScoreBbU} SD
+          <span
+            className={`text-xs font-semibold mt-0.5 block ${
+              fuzzy.inputClassification.beratBadan === "Kurang"
+                ? "text-rose-700"
+                : fuzzy.inputClassification.beratBadan === "Lebih"
+                ? "text-amber-700"
+                : "text-[#15803d]"
+            }`}
+          >
+            {fuzzy.statusGizi.bbu}
           </span>
         </div>
 
@@ -181,10 +193,10 @@ export default function DetailBalitaPetugasPage({
           </p>
           <span
             className={`text-xs font-semibold mt-0.5 block ${
-              child.zScoreTbU < -2 ? "text-[#ba1a1a]" : "text-[#15803d]"
+              fuzzy.statusGizi.pbu === "Stunting" ? "text-[#ba1a1a]" : "text-[#15803d]"
             }`}
           >
-            Z-Score TB/U: {child.zScoreTbU} SD ({child.stuntingStatus})
+            PB/U: {fuzzy.statusGizi.pbu} ({fuzzy.inputClassification.panjangBadan})
           </span>
         </div>
 
@@ -194,10 +206,18 @@ export default function DetailBalitaPetugasPage({
             <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
           </div>
           <p className="font-heading text-2xl font-extrabold text-emerald-900 mt-1">
-            {childImt} <span className="text-xs font-normal text-emerald-700">kg/m²</span>
+            {fuzzy.imt.toFixed(1)} <span className="text-xs font-normal text-emerald-700">kg/m²</span>
           </p>
-          <span className="text-xs text-emerald-800 font-bold mt-0.5 block">
-            {childImtAssessment.category} ({childImtAssessment.zScore > 0 ? `+${childImtAssessment.zScore}` : childImtAssessment.zScore} SD)
+          <span
+            className={`text-xs font-bold mt-0.5 block ${
+              fuzzy.statusGizi.imtu === "Risiko Wasting"
+                ? "text-rose-700"
+                : fuzzy.statusGizi.imtu === "Gizi Lebih"
+                ? "text-amber-800"
+                : "text-emerald-800"
+            }`}
+          >
+            {fuzzy.statusGizi.imtu} ({fuzzy.inputClassification.imt})
           </span>
         </div>
 
@@ -228,27 +248,96 @@ export default function DetailBalitaPetugasPage({
         </div>
       </div>
 
+      {/* 6 Variabel Klasifikasi Fuzzy Antropometri & Status Gizi */}
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-emerald-600 text-[22px]">vital_signs</span>
+            <h3 className="font-heading text-sm sm:text-base font-bold text-slate-900">
+              Klasifikasi Antropometri &amp; Status Gizi Terpadu (Fuzzy Logic WHO/Kemenkes)
+            </h3>
+          </div>
+          <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-bold border border-emerald-200/60 self-start sm:self-auto">
+            Permenkes No. 2 Tahun 2020
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {/* 1. Panjang Badan */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Panjang Badan</span>
+              <span className="text-xs text-slate-500">{child.height} cm</span>
+            </div>
+            <NutritionBadge status={fuzzy.inputClassification.panjangBadan} />
+          </div>
+
+          {/* 2. Berat Badan */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Berat Badan</span>
+              <span className="text-xs text-slate-500">{child.weight} kg</span>
+            </div>
+            <NutritionBadge status={fuzzy.inputClassification.beratBadan} />
+          </div>
+
+          {/* 3. IMT */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">IMT (Indeks Massa Tubuh)</span>
+              <span className="text-xs text-slate-500">{fuzzy.imt.toFixed(1)} kg/m²</span>
+            </div>
+            <NutritionBadge status={fuzzy.inputClassification.imt} />
+          </div>
+
+          {/* 4. Status PB/U */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Status PB/U</span>
+              <span className="text-xs text-slate-500">Panjang Badan / Usia</span>
+            </div>
+            <NutritionBadge status={fuzzy.statusGizi.pbu} />
+          </div>
+
+          {/* 5. Status BB/U */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Status BB/U</span>
+              <span className="text-xs text-slate-500">Berat Badan / Usia</span>
+            </div>
+            <NutritionBadge status={fuzzy.statusGizi.bbu} />
+          </div>
+
+          {/* 6. Status IMT/U */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold text-slate-800 block">Status IMT/U</span>
+              <span className="text-xs text-slate-500">IMT / Usia</span>
+            </div>
+            <NutritionBadge status={fuzzy.statusGizi.imtu} />
+          </div>
+        </div>
+      </div>
+
       {/* Navigation Tabs */}
       <div className="flex border-b border-[#e2ebe5] gap-4 overflow-x-auto">
         <button
           onClick={() => setActiveTab("kurva")}
-          className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-            activeTab === "kurva"
+          className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === "kurva"
               ? "border-[#15803d] text-[#15803d]"
               : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
-          }`}
+            }`}
         >
           <span className="material-symbols-outlined text-[18px]">show_chart</span>
-          <span>Kurva Pertumbuhan &amp; IMT (WHO)</span>
+          <span>Kurva Pertumbuhan (Fuzzy Logic)</span>
         </button>
 
         <button
           onClick={() => setActiveTab("riwayat")}
-          className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-            activeTab === "riwayat"
+          className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === "riwayat"
               ? "border-[#15803d] text-[#15803d]"
               : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
-          }`}
+            }`}
         >
           <span className="material-symbols-outlined text-[18px]">table_rows</span>
           <span>Tabel Riwayat Penimbangan</span>
@@ -256,11 +345,10 @@ export default function DetailBalitaPetugasPage({
 
         <button
           onClick={() => setActiveTab("rekomendasi")}
-          className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-            activeTab === "rekomendasi"
+          className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === "rekomendasi"
               ? "border-[#15803d] text-[#15803d]"
               : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
-          }`}
+            }`}
         >
           <span className="material-symbols-outlined text-[18px]">clinical_notes</span>
           <span>Diagnosis &amp; Intervensi Gizi</span>
@@ -273,143 +361,44 @@ export default function DetailBalitaPetugasPage({
           <div className="flex items-center gap-2 bg-[#f1f5f9] p-1.5 rounded-xl w-fit flex-wrap">
             <button
               onClick={() => setStaffCurveType("imt")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                staffCurveType === "imt"
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "imt"
                   ? "bg-white text-[#15803d] shadow-xs"
                   : "text-[#64748b] hover:text-[#0f172a]"
-              }`}
+                }`}
             >
               <span className="material-symbols-outlined text-[16px]">query_stats</span>
-              <span>Kurva IMT menurut Umur (IMT/U WHO)</span>
+              <span>Kurva IMT/U (Fuzzy Logic)</span>
             </button>
 
             <button
               onClick={() => setStaffCurveType("tbu")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                staffCurveType === "tbu"
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "tbu"
                   ? "bg-white text-[#15803d] shadow-xs"
                   : "text-[#64748b] hover:text-[#0f172a]"
-              }`}
+                }`}
             >
               <span className="material-symbols-outlined text-[16px]">straighten</span>
-              <span>Kurva Tinggi Badan (TB/U)</span>
+              <span>Kurva PB/U (Fuzzy Logic)</span>
             </button>
 
             <button
               onClick={() => setStaffCurveType("bbu")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                staffCurveType === "bbu"
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "bbu"
                   ? "bg-white text-[#15803d] shadow-xs"
                   : "text-[#64748b] hover:text-[#0f172a]"
-              }`}
+                }`}
             >
               <span className="material-symbols-outlined text-[16px]">monitor_weight</span>
-              <span>Kurva Berat Badan (BB/U)</span>
+              <span>Kurva BB/U (Fuzzy Logic)</span>
             </button>
           </div>
 
-          {staffCurveType === "imt" ? (
-            <ImtGrowthChart child={child} role="staff" />
-          ) : staffCurveType === "tbu" ? (
-            <div className="bg-white rounded-2xl p-6 border border-[#e2ebe5] shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9]">
-                <div>
-                  <h3 className="font-heading text-sm font-bold text-[#0b1c30]">
-                    Kurva Panjang / Tinggi Badan menurut Umur (TB/U) - Standar WHO
-                  </h3>
-                  <p className="text-xs text-[#6f7a6e]">
-                    Area hijau muda menandakan pita batas deviasi normal (-2 SD s/d +2 SD).
-                  </p>
-                </div>
-                <span className="px-2 py-1 bg-[#dcfce7] text-[#15803d] rounded-lg text-xs font-semibold">
-                  Plotting Terkini: {child.height} cm ({child.zScoreTbU} SD)
-                </span>
-              </div>
-
-              <div className="bg-[#f7faf8] rounded-2xl p-4 border border-[#e2ebe5] overflow-x-auto">
-                <svg viewBox="0 0 700 240" className="w-full h-64 overflow-visible min-w-[580px]" fill="none">
-                  <line x1="40" y1="30" x2="680" y2="30" stroke="#E2EBE5" strokeDasharray="3 3" />
-                  <line x1="40" y1="80" x2="680" y2="80" stroke="#E2EBE5" strokeDasharray="3 3" />
-                  <line x1="40" y1="130" x2="680" y2="130" stroke="#E2EBE5" strokeDasharray="3 3" />
-                  <line x1="40" y1="180" x2="680" y2="180" stroke="#E2EBE5" />
-
-                  <path
-                    d="M 40,160 Q 200,120 380,75 T 680,35 L 680,140 Q 400,160 200,180 T 40,200 Z"
-                    fill="#DCFCE7"
-                    fillOpacity="0.55"
-                  />
-                  <path d="M 40,160 Q 200,120 380,75 T 680,35" stroke="#86EFAC" strokeWidth="1.5" strokeDasharray="3 2" />
-                  <path d="M 40,200 Q 200,180 400,160 T 680,140" stroke="#86EFAC" strokeWidth="1.5" strokeDasharray="3 2" />
-
-                  <path
-                    d="M 40,180 L 140,165 L 240,148 L 340,128 L 440,112 L 530,98"
-                    stroke={child.riskFlag === "NORMAL" ? "#15803D" : "#E5484D"}
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  <circle cx="530" cy="98" r="7" fill={child.riskFlag === "NORMAL" ? "#15803D" : "#E5484D"} fillOpacity="0.25" />
-                  <circle cx="530" cy="98" r="5" fill={child.riskFlag === "NORMAL" ? "#15803D" : "#E5484D"} />
-
-                  <text x="40" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">0 Bln</text>
-                  <text x="140" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">3 Bln</text>
-                  <text x="240" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">6 Bln</text>
-                  <text x="340" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">9 Bln</text>
-                  <text x="440" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">12 Bln</text>
-                  <text x="530" y="205" fill="#15803D" fontWeight="bold" fontSize="11" textAnchor="middle">18 Bln</text>
-                  <text x="680" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">24 Bln</text>
-                </svg>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-white rounded-2xl p-6 border border-[#e2ebe5] shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#f1f5f9]">
-                <div>
-                  <h3 className="font-heading text-sm font-bold text-[#0b1c30]">
-                    Kurva Berat Badan menurut Umur (BB/U) - Standar WHO
-                  </h3>
-                  <p className="text-xs text-[#6f7a6e]">
-                    Grafik trajektori kenaikan berat badan balita terhadap usia.
-                  </p>
-                </div>
-                <span className="px-2 py-1 bg-[#dcfce7] text-[#15803d] rounded-lg text-xs font-semibold">
-                  Plotting Terkini: {child.weight} kg ({child.zScoreBbU} SD)
-                </span>
-              </div>
-
-              <div className="bg-[#f7faf8] rounded-2xl p-4 border border-[#e2ebe5] overflow-x-auto">
-                <svg viewBox="0 0 700 240" className="w-full h-64 overflow-visible min-w-[580px]" fill="none">
-                  <line x1="40" y1="30" x2="680" y2="30" stroke="#E2EBE5" strokeDasharray="3 3" />
-                  <line x1="40" y1="80" x2="680" y2="80" stroke="#E2EBE5" strokeDasharray="3 3" />
-                  <line x1="40" y1="130" x2="680" y2="130" stroke="#E2EBE5" strokeDasharray="3 3" />
-                  <line x1="40" y1="180" x2="680" y2="180" stroke="#E2EBE5" />
-
-                  <path d="M40,210 Q220,185 360,170 T660,140 L660,165 T360,195 Q220,205 40,225 Z" fill="#FEE2E2" opacity="0.7" />
-                  <path d="M40,195 Q220,170 360,150 T660,115 L660,140 T360,170 Q220,185 40,210 Z" fill="#FEF3C7" opacity="0.8" />
-                  <path d="M40,160 Q220,120 360,90 T660,40 L660,115 T360,150 Q220,170 40,195 Z" fill="#D1FAE5" opacity="0.85" />
-
-                  <path
-                    d="M 40,210 L 140,190 L 240,165 L 340,140 L 440,120 L 530,95"
-                    stroke="#059669"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  <circle cx="530" cy="95" r="5" fill="#059669" />
-
-                  <text x="40" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">0 Bln</text>
-                  <text x="140" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">3 Bln</text>
-                  <text x="240" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">6 Bln</text>
-                  <text x="340" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">9 Bln</text>
-                  <text x="440" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">12 Bln</text>
-                  <text x="530" y="205" fill="#059669" fontWeight="bold" fontSize="11" textAnchor="middle">18 Bln</text>
-                  <text x="680" y="205" fill="#6B7280" fontSize="11" textAnchor="middle">24 Bln</text>
-                </svg>
-              </div>
-            </div>
-          )}
+          <FuzzyGrowthChart
+            child={child}
+            exams={exams}
+            metric={staffCurveType === "imt" ? "imt" : staffCurveType === "tbu" ? "pb" : "bb"}
+            role="staff"
+          />
         </div>
       )}
 
@@ -427,13 +416,14 @@ export default function DetailBalitaPetugasPage({
               Evaluasi Medis &amp; Rekomendasi Gizi
             </h3>
             <p className="text-xs text-[#3f493f] leading-relaxed">
-              {child.stuntingStatus === "Normal"
-                ? "Pertumbuhan anak berada dalam rentang normal dan stabil mengikuti kurva pertumbuhan baku WHO. Pertahankan pemberian makanan pendamping ASI (MP-ASI) kaya zat besi dan protein hewani (telur, ikan, daging ayam)."
-                : "Indikasi panjang/tinggi badan anak berada di bawah kurva pertumbuhan standar. Disarankan untuk berkonsultasi dengan petugas gizi Posyandu/Puskesmas untuk evaluasi asupan MP-ASI dan sanitasi lingkungan."}
+              {fuzzy.statusGizi.pbu === "Normal" && fuzzy.statusGizi.imtu === "Gizi Baik"
+                ? "Pertumbuhan anak berada dalam rentang normal fuzzy. Pertahankan pemberian MP-ASI kaya zat besi dan protein hewani (telur, ikan, daging ayam)."
+                : "Indikator pertumbuhan berada di luar rentang normal fuzzy. Disarankan evaluasi asupan protein hewani, PMT, dan pemantauan kader/bidan Posyandu."}
             </p>
             <div className="p-3 bg-[#f8f9ff] rounded-xl border border-[#e2ebe5] text-xs text-[#6f7a6e] space-y-1">
               <p><strong>Pemeriksaan Terakhir:</strong> {child.lastExamDate || "-"}</p>
-              <p><strong>Status Gizi:</strong> {child.wastingStatus} ({child.stuntingStatus})</p>
+              <p><strong>Fase Usia Fuzzy:</strong> {fuzzy.dominantAgeGroup}</p>
+              <p><strong>Status Gizi:</strong> PB/U {fuzzy.statusGizi.pbu} • BB/U {fuzzy.statusGizi.bbu} • IMT/U {fuzzy.statusGizi.imtu}</p>
             </div>
           </div>
 

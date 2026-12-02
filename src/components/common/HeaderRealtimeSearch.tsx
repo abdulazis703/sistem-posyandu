@@ -8,11 +8,10 @@ import {
   Parent,
   Announcement,
   ExamRecord,
-  mockParents,
   mockAnnouncements,
-  mockExamRecords,
 } from "@/lib/mockData";
 import { getStoredChildren } from "@/app/hooks/useChildrenData";
+import { loadLocalExams, loadLocalParents } from "@/lib/localStore";
 
 interface HeaderRealtimeSearchProps {
   role: "staff" | "parent";
@@ -175,7 +174,7 @@ export function HeaderRealtimeSearch({
         .slice(0, 5);
 
       // 2. Seluruh Akun Orang Tua
-      const filteredParents = mockParents
+      const filteredParents = loadLocalParents()
         .filter(
           (p) =>
             p.name.toLowerCase().includes(q) ||
@@ -243,7 +242,7 @@ export function HeaderRealtimeSearch({
       // 3. Riwayat Pemeriksaan HANYA untuk Anak Sendiri
       const myChildIds = new Set(myChildren.map((c) => c.id));
       const myChildNames = new Set(myChildren.map((c) => c.name.toLowerCase()));
-      const filteredExams = mockExamRecords
+      const filteredExams = loadLocalExams()
         .filter(
           (e) =>
             (myChildIds.has(e.childId) || myChildNames.has(e.childName.toLowerCase())) &&

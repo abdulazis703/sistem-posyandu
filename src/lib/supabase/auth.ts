@@ -1,5 +1,6 @@
 // src/lib/supabase/auth.ts
 import { supabase } from "./client";
+import { getDemoUser, isSupabaseEnvConfigured, setDemoUser } from "@/lib/localStore";
 
 export interface UserProfile {
   id: string;
@@ -83,65 +84,76 @@ export async function resetPassword(email: string) {
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  setDemoUser(null);
+  if (isSupabaseEnvConfigured()) {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+  }
 }
 
 export async function getCurrentUser(): Promise<UserProfile | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  try {
+    if (isSupabaseEnvConfigured()) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const { data: userProfile } = await supabase
+          .from("users")
+          .select("id, email, phone, role, created_at")
+          .eq("id", user.id)
+          .maybeSingle();
 
-  const { data: userProfile } = await supabase
-    .from("users")
-    .select("id, email, phone, role, created_at")
-    .eq("id", user.id)
-    .maybeSingle();
+        const role =
+          (userProfile?.role as "parent" | "staff" | "admin") ||
+          (user.user_metadata?.role as "parent" | "staff" | "admin") ||
+          "parent";
 
-  const role =
-    (userProfile?.role as "parent" | "staff" | "admin") ||
-    (user.user_metadata?.role as "parent" | "staff" | "admin") ||
-    "parent";
+        let dbFullName: string | undefined;
+        let dbNik: string | undefined;
+        let dbAddress: string | undefined;
+        let dbCreatedAt: string | undefined;
 
-  let dbFullName: string | undefined;
-  let dbNik: string | undefined;
-  let dbAddress: string | undefined;
-  let dbCreatedAt: string | undefined;
+        if (role === "parent") {
+          const { data: parentProf } = await supabase
+            .from("parent_profiles")
+            .select("full_name, nik, address, created_at")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          dbFullName = parentProf?.full_name;
+          dbNik = parentProf?.nik;
+          dbAddress = parentProf?.address;
+          dbCreatedAt = parentProf?.created_at || userProfile?.created_at;
+        } else {
+          const { data: staffProf } = await supabase
+            .from("staff_profiles")
+            .select("full_name, created_at")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          dbFullName = staffProf?.full_name;
+          dbCreatedAt = staffProf?.created_at || userProfile?.created_at;
+        }
 
-  if (role === "parent") {
-    const { data: parentProf } = await supabase
-      .from("parent_profiles")
-      .select("full_name, nik, address, created_at")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    dbFullName = parentProf?.full_name;
-    dbNik = parentProf?.nik;
-    dbAddress = parentProf?.address;
-    dbCreatedAt = parentProf?.created_at || userProfile?.created_at;
-  } else {
-    const { data: staffProf } = await supabase
-      .from("staff_profiles")
-      .select("full_name, created_at")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    dbFullName = staffProf?.full_name;
-    dbCreatedAt = staffProf?.created_at || userProfile?.created_at;
+        return {
+          id: user.id,
+          email: userProfile?.email || user.email || "",
+          phone: userProfile?.phone || user.user_metadata?.phone,
+          role,
+          fullName:
+            dbFullName ||
+            user.user_metadata?.full_name ||
+            user.email?.split("@")[0] ||
+            "Pengguna",
+          posyandu: user.user_metadata?.posyandu || "Posyandu Melati 01 (RW 01)",
+          nik: dbNik || user.user_metadata?.nik,
+          address: dbAddress || "",
+          createdAt: dbCreatedAt,
+        };
+      }
+    }
+  } catch {
+    // fallback ke sesi demo lokal jika Supabase tidak aktif
   }
 
-  return {
-    id: user.id,
-    email: userProfile?.email || user.email || "",
-    phone: userProfile?.phone || user.user_metadata?.phone,
-    role,
-    fullName:
-      dbFullName ||
-      user.user_metadata?.full_name ||
-      user.email?.split("@")[0] ||
-      "Pengguna",
-    posyandu: user.user_metadata?.posyandu || "Posyandu Melati 01 (RW 01)",
-    nik: dbNik || user.user_metadata?.nik,
-    address: dbAddress || "",
-    createdAt: dbCreatedAt,
-  };
+  return getDemoUser();
 }

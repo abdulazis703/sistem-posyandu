@@ -12,39 +12,39 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-// Data perbandingan distribusi status pemeriksaan (Bulan Sebelumnya vs Bulan Berjalan)
+// Data perbandingan distribusi status pemeriksaan PB/U (Bulan Sebelumnya vs Bulan Berjalan)
 const statusComparisonData = [
   {
     status: "Normal",
     shortLabel: "Normal",
-    bulanLalu: 78,
-    bulanIni: 83,
+    bulanLalu: 80,
+    bulanIni: 85,
     delta: +5,
     isImprovement: true,
   },
   {
-    status: "Pendek (Stunted)",
-    shortLabel: "Stunted",
-    bulanLalu: 12,
-    bulanIni: 10,
-    delta: -2,
-    isImprovement: true, // Berkurang stunting adalah kabar baik
+    status: "Stunting",
+    shortLabel: "Stunting",
+    bulanLalu: 14,
+    bulanIni: 11,
+    delta: -3,
+    isImprovement: true, // Berkurang stunting adalah perbaikan
   },
   {
-    status: "Sangat Pendek",
-    shortLabel: "Sgt Pendek",
+    status: "Tinggi",
+    shortLabel: "Tinggi",
     bulanLalu: 4,
-    bulanIni: 3,
-    delta: -1,
+    bulanIni: 4,
+    delta: 0,
     isImprovement: true,
   },
   {
     status: "Belum Diperiksa",
-    shortLabel: "Belum Ukur",
-    bulanLalu: 18,
+    shortLabel: "Belum Diperiksa",
+    bulanLalu: 14,
     bulanIni: 4,
-    delta: -14,
-    isImprovement: true, // Cakupan bertambah
+    delta: -10,
+    isImprovement: true, // Berkurang balita belum periksa menandakan cakupan naik
   },
 ];
 

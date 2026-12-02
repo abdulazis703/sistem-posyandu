@@ -1,3 +1,5 @@
+import { analyzeGrowthFuzzy, GrowthFuzzyResult, StatusPBU, StatusBBU, StatusIMTU, Level } from "@/utils/fuzzyNutrition";
+
 export interface FamilyRelation {
   relationType:
     | "Ibu Kandung"
@@ -49,8 +51,10 @@ export interface Child {
   zScoreTbU: number;
   zScoreBbU: number;
   zScoreBbTb: number;
-  stuntingStatus: "Normal" | "Pendek (Stunted)" | "Sangat Pendek" | "Tinggi";
-  wastingStatus: "Gizi Baik (Normal)" | "Gizi Kurang" | "Gizi Buruk" | "Berisiko Gizi Lebih";
+  stuntingStatus: StatusPBU | string;
+  wastingStatus: StatusIMTU | string;
+  bbuStatus?: StatusBBU | string;
+  fuzzyResult?: GrowthFuzzyResult;
   riskFlag: "NORMAL" | "NOTICE" | "MODERATE_RISK" | "HIGH_RISK" | "CRITICAL";
   isPrematur?: boolean;
 }
@@ -91,8 +95,10 @@ export interface ExamRecord {
   zScoreTbU: number;
   zScoreBbU: number;
   zScoreBbTb: number;
-  stuntingStatus: string;
-  wastingStatus: string;
+  stuntingStatus: StatusPBU | string;
+  wastingStatus: StatusIMTU | string;
+  bbuStatus?: StatusBBU | string;
+  fuzzyResult?: GrowthFuzzyResult;
   riskFlag: "NORMAL" | "NOTICE" | "MODERATE_RISK" | "HIGH_RISK" | "CRITICAL";
   notes?: string;
   photoUrl?: string | null;
@@ -143,7 +149,9 @@ export const mockChildren: Child[] = [
     zScoreBbU: 0.2,
     zScoreBbTb: 0.4,
     stuntingStatus: "Normal",
-    wastingStatus: "Gizi Baik (Normal)",
+    wastingStatus: "Gizi Baik",
+    bbuStatus: "Berat Badan Normal",
+    fuzzyResult: analyzeGrowthFuzzy({ ageMonths: 18, gender: "L", weightKg: 10.8, heightCm: 82.5 }),
     riskFlag: "NORMAL",
   },
   {
@@ -176,8 +184,10 @@ export const mockChildren: Child[] = [
     zScoreTbU: -2.45,
     zScoreBbU: -2.1,
     zScoreBbTb: 0.05,
-    stuntingStatus: "Pendek (Stunted)",
-    wastingStatus: "Gizi Baik (Normal)",
+    stuntingStatus: "Stunting",
+    wastingStatus: "Gizi Baik",
+    bbuStatus: "Risiko Berat Badan Kurang",
+    fuzzyResult: analyzeGrowthFuzzy({ ageMonths: 24, gender: "P", weightKg: 9.1, heightCm: 79.5 }),
     riskFlag: "MODERATE_RISK",
   },
   {
@@ -210,7 +220,9 @@ export const mockChildren: Child[] = [
     zScoreBbU: 0.1,
     zScoreBbTb: 0.2,
     stuntingStatus: "Normal",
-    wastingStatus: "Gizi Baik (Normal)",
+    wastingStatus: "Gizi Baik",
+    bbuStatus: "Berat Badan Normal",
+    fuzzyResult: analyzeGrowthFuzzy({ ageMonths: 12, gender: "L", weightKg: 9.3, heightCm: 74.2 }),
     riskFlag: "NORMAL",
   },
   {
@@ -243,7 +255,9 @@ export const mockChildren: Child[] = [
     zScoreBbU: -0.2,
     zScoreBbTb: -0.1,
     stuntingStatus: "Normal",
-    wastingStatus: "Gizi Baik (Normal)",
+    wastingStatus: "Gizi Baik",
+    bbuStatus: "Berat Badan Normal",
+    fuzzyResult: analyzeGrowthFuzzy({ ageMonths: 48, gender: "P", weightKg: 15.2, heightCm: 101.5 }),
     riskFlag: "NORMAL",
   },
   {
@@ -276,8 +290,10 @@ export const mockChildren: Child[] = [
     zScoreTbU: -2.1,
     zScoreBbU: -1.8,
     zScoreBbTb: -0.9,
-    stuntingStatus: "Pendek (Stunted)",
-    wastingStatus: "Gizi Kurang",
+    stuntingStatus: "Stunting",
+    wastingStatus: "Risiko Wasting",
+    bbuStatus: "Risiko Berat Badan Kurang",
+    fuzzyResult: analyzeGrowthFuzzy({ ageMonths: 6, gender: "L", weightKg: 6.8, heightCm: 64.0 }),
     riskFlag: "HIGH_RISK",
   },
 ];
@@ -316,7 +332,7 @@ export const mockParents: Parent[] = [
     posyandu: "Posyandu Melati 01",
     childrenCount: 2,
     children: [
-      { id: "child-2", name: "Bina Putri", age: "24 Bulan", status: "Pendek (Stunted)", relation: "Anak Kandung" },
+      { id: "child-2", name: "Bina Putri", age: "24 Bulan", status: "Stunting", relation: "Anak Kandung" },
       { id: "child-3", name: "Aditya Pratama", age: "12 Bulan", status: "Normal", relation: "Anak Kandung" },
     ],
     joinDate: "2022-10-01",
@@ -335,13 +351,21 @@ export const mockParents: Parent[] = [
     posyandu: "Posyandu Melati 02",
     childrenCount: 1,
     children: [
-      { id: "child-5", name: "Muhammad Farhan", age: "6 Bulan", status: "Pendek (Stunted)", relation: "Anak Kandung" },
+      { id: "child-5", name: "Muhammad Farhan", age: "6 Bulan", status: "Stunting", relation: "Anak Kandung" },
     ],
     joinDate: "2024-03-10",
   },
 ];
 
-export const mockExamRecords: ExamRecord[] = [
+const childGenderLookup: Record<string, "L" | "P"> = {
+  "child-1": "L",
+  "child-2": "P",
+  "child-3": "L",
+  "child-4": "P",
+  "child-5": "L",
+};
+
+const rawMockExamRecords: ExamRecord[] = [
   // Riwayat Bulanan Rayhan Al-Ghifari (child-1) - 6 Bulan Berturut-turut
   {
     id: "exam-1",
@@ -660,6 +684,23 @@ export const mockExamRecords: ExamRecord[] = [
     status: "validated",
   },
 ];
+
+export const mockExamRecords: ExamRecord[] = rawMockExamRecords.map((rec) => {
+  const gender = childGenderLookup[rec.childId] || "L";
+  const fuzzy = analyzeGrowthFuzzy({
+    ageMonths: rec.ageMonths,
+    gender,
+    weightKg: rec.weight,
+    heightCm: rec.height,
+  });
+  return {
+    ...rec,
+    stuntingStatus: fuzzy.statusGizi.pbu,
+    wastingStatus: fuzzy.statusGizi.imtu,
+    bbuStatus: fuzzy.statusGizi.bbu,
+    fuzzyResult: fuzzy,
+  };
+});
 
 export const mockAnnouncements: Announcement[] = [
   {

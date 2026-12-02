@@ -8,6 +8,7 @@ import { StuntingBadge } from "@/components/ui/badge";
 import useChildrenData from "@/app/hooks/useChildrenData";
 import { importChildrenBulk } from "@/lib/supabase/dataService";
 import { calculateDetailedAge } from "@/lib/ageHelper";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 interface SheetJSWorksheet {
   [cell: string]: unknown;
@@ -46,7 +47,10 @@ export default function DataBalitaPage() {
 
   const normalCount = children.filter((c) => c.stuntingStatus === "Normal").length;
   const stuntedCount = children.filter(
-    (c) => c.stuntingStatus.includes("Pendek") || c.stuntingStatus.includes("Stunted")
+    (c) =>
+      c.stuntingStatus === "Stunting" ||
+      c.stuntingStatus.includes("Pendek") ||
+      c.stuntingStatus.includes("Stunted")
   ).length;
   const reviewCount = children.filter((c) => c.riskFlag === "HIGH_RISK" || c.riskFlag === "MODERATE_RISK").length;
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -323,18 +327,24 @@ export default function DataBalitaPage() {
         const now = new Date();
         const ageMonths = Math.max(1, (now.getFullYear() - birthYear) * 12 + (now.getMonth() - birthMonth));
 
-        // Evaluasi Indikasi Stunting Sederhana
-        let stuntingStatus: "Normal" | "Pendek (Stunted)" | "Sangat Pendek" | "Tinggi" = "Normal";
-        const wastingStatus: "Gizi Baik (Normal)" | "Gizi Kurang" | "Gizi Buruk" | "Berisiko Gizi Lebih" = "Gizi Baik (Normal)";
-        let riskFlag: "NORMAL" | "NOTICE" | "MODERATE_RISK" | "HIGH_RISK" | "CRITICAL" = "NORMAL";
+        // Evaluasi Status Gizi menggunakan Logika Fuzzy
+        const fuzzy = hasMeasurement
+          ? analyzeGrowthFuzzy({
+            ageMonths,
+            gender,
+            weightKg: cleanWeight,
+            heightCm: cleanHeight,
+          })
+          : null;
 
-        if (hasMeasurement && ageMonths >= 24 && cleanHeight < 76) {
-          stuntingStatus = "Sangat Pendek";
-          riskFlag = "HIGH_RISK";
-        } else if (hasMeasurement && ageMonths >= 24 && cleanHeight < 80) {
-          stuntingStatus = "Pendek (Stunted)";
-          riskFlag = "MODERATE_RISK";
-        }
+        const stuntingStatus = fuzzy ? fuzzy.statusGizi.pbu : "Normal";
+        const wastingStatus = fuzzy ? fuzzy.statusGizi.imtu : "Gizi Baik";
+        const bbuStatus = fuzzy ? fuzzy.statusGizi.bbu : "Berat Badan Normal";
+        const riskFlag = (stuntingStatus === "Stunting" || wastingStatus === "Risiko Wasting")
+          ? "HIGH_RISK"
+          : (bbuStatus !== "Berat Badan Normal" || wastingStatus !== "Gizi Baik")
+            ? "MODERATE_RISK"
+            : "NORMAL";
 
         newChildren.push({
           id: `child-${nik}`,
@@ -350,11 +360,13 @@ export default function DataBalitaPage() {
           lastExamDate: hasMeasurement ? new Date().toISOString().split("T")[0] : "",
           weight: cleanWeight,
           height: cleanHeight,
-          zScoreTbU: !hasMeasurement ? 0 : stuntingStatus === "Normal" ? 0.2 : stuntingStatus === "Sangat Pendek" ? -3.2 : -2.4,
+          zScoreTbU: !hasMeasurement ? 0 : stuntingStatus === "Normal" ? 0.2 : stuntingStatus === "Tinggi" ? 2.1 : -2.4,
           zScoreBbU: 0.1,
           zScoreBbTb: 0.1,
           stuntingStatus,
           wastingStatus,
+          bbuStatus,
+          fuzzyResult: fuzzy || undefined,
           riskFlag,
         });
       }
@@ -411,7 +423,8 @@ export default function DataBalitaPage() {
     const matchStatus =
       selectedStatus === "all" ||
       (selectedStatus === "normal" && child.stuntingStatus === "Normal") ||
-      (selectedStatus === "stunted" && child.stuntingStatus.includes("Pendek"));
+      (selectedStatus === "stunting" && (child.stuntingStatus === "Stunting" || child.stuntingStatus.includes("Pendek") || child.stuntingStatus.includes("Stunted"))) ||
+      (selectedStatus === "tinggi" && child.stuntingStatus === "Tinggi");
 
     return matchSearch && matchPosyandu && matchStatus;
   });
@@ -538,9 +551,10 @@ export default function DataBalitaPage() {
             onChange={(e) => setSelectedStatus(e.target.value)}
             className="text-xs sm:text-sm py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:ring-2 focus:ring-emerald-500"
           >
-            <option value="all">Semua Status Gizi</option>
-            <option value="normal">Gizi Normal</option>
-            <option value="stunted">Risiko Stunted / Pendek</option>
+            <option value="all">Semua Status PB/U</option>
+            <option value="normal">Normal</option>
+            <option value="stunting">Stunting</option>
+            <option value="tinggi">Tinggi</option>
           </select>
         </div>
       </div>

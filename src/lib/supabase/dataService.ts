@@ -1,5 +1,31 @@
 import { supabase } from "./client";
 import { mockAnnouncements, Child, Announcement, ExamRecord, Parent } from "@/lib/mockData";
+import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
+import {
+  addLocalChildWithFamily,
+  addLocalExamRecord,
+  buildChildAndFuzzy,
+  computeRiskFlagFromFuzzy,
+  CreateChildFamilyPayload,
+  isSupabaseEnvConfigured,
+  loadLocalChildren,
+  loadLocalExams,
+  loadLocalParents,
+  normalizePosyanduName,
+} from "@/lib/localStore";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEFAULT_POSYANDU_ID = "11111111-1111-1111-1111-111111111111";
+
+export async function getActiveSupabaseUserId(): Promise<string | null> {
+  if (!isSupabaseEnvConfigured()) return null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    return data.user?.id || null;
+  } catch {
+    return null;
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Tipe data baris dari Supabase                                        */
@@ -99,6 +125,18 @@ function mapChildRow(
 
   const parentId = item.parent_id ?? "";
   const resolvedParentName = parentNameMap.get(parentId) || "Orang Tua";
+  const weight = latestExam?.weight_kg ?? item.birth_weight_kg ?? 0;
+  const height = latestExam?.height_cm ?? item.birth_height_cm ?? 0;
+
+  const fuzzy =
+    weight > 0 && height > 0
+      ? analyzeGrowthFuzzy({
+          ageMonths: Math.max(0, Math.min(60, ageMonths)),
+          gender: item.gender,
+          weightKg: weight,
+          heightCm: height,
+        })
+      : undefined;
 
   return {
     id: item.id,
@@ -112,16 +150,18 @@ function mapChildRow(
     posyandu: item.posyandus?.name || "Posyandu Melati 01",
     posyanduId: item.posyandu_id ?? "",
     lastExamDate: latestExam?.exam_date ?? item.birth_date,
-    weight: latestExam?.weight_kg ?? item.birth_weight_kg ?? 0,
-    height: latestExam?.height_cm ?? item.birth_height_cm ?? 0,
+    weight,
+    height,
     headCircumference: latestExam?.head_circumference_cm,
     lila: latestExam?.lila_cm,
     zScoreTbU: latestAssess?.z_score_tb_u ?? 0,
     zScoreBbU: latestAssess?.z_score_bb_u ?? 0,
     zScoreBbTb: latestAssess?.z_score_bb_tb ?? 0,
-    stuntingStatus: latestAssess?.stunting_status || "Normal",
-    wastingStatus: latestAssess?.wasting_status || "Gizi Baik (Normal)",
-    riskFlag: latestAssess?.risk_flag || "NORMAL",
+    stuntingStatus: fuzzy ? fuzzy.statusGizi.pbu : latestAssess?.stunting_status || "Normal",
+    wastingStatus: fuzzy ? fuzzy.statusGizi.imtu : latestAssess?.wasting_status || "Gizi Baik",
+    bbuStatus: fuzzy ? fuzzy.statusGizi.bbu : "Berat Badan Normal",
+    fuzzyResult: fuzzy,
+    riskFlag: fuzzy ? computeRiskFlagFromFuzzy(fuzzy) : latestAssess?.risk_flag || "NORMAL",
     isPrematur: item.is_prematur,
   };
 }
@@ -131,11 +171,19 @@ function mapChildRow(
 /* ------------------------------------------------------------------ */
 
 /**
- * Mengambil daftar data balita aktual dari Supabase (tabel public.children).
- * Jika filter parentId diberikan, query wajib difilter dengan .eq('parent_id', parentId).
- * Tidak pernah mengembalikan data dummy/mock.
+ * Mengambil daftar data balita aktual dari Supabase (tabel public.children),
+ * atau dari Local Store persisten saat berjalan dalam mode lokal/demo.
  */
 export async function getChildrenList(options?: { parentId?: string }): Promise<Child[]> {
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    const local = loadLocalChildren();
+    if (options?.parentId) {
+      return local.filter((c) => c.parentId === options.parentId);
+    }
+    return local;
+  }
+
   try {
     let query = supabase
       .from("children")
@@ -211,6 +259,11 @@ export async function getChildrenList(options?: { parentId?: string }): Promise<
  */
 export async function getChildById(childId: string): Promise<Child | null> {
   if (!childId) return null;
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    return loadLocalChildren().find((c) => c.id === childId) || null;
+  }
+
   try {
     const { data, error } = await supabase
       .from("children")
@@ -279,6 +332,13 @@ export async function getChildExamRecords(
   childMeta?: { name: string; parentName: string }
 ): Promise<ExamRecord[]> {
   if (!childId) return [];
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    return loadLocalExams()
+      .filter((e) => e.childId === childId)
+      .sort((a, b) => (b.examDate || "").localeCompare(a.examDate || ""));
+  }
+
   try {
     const baseColumns = `
         id,
@@ -386,6 +446,26 @@ export async function getChildExamRecords(
  * lalu menghitung jumlah balita masing-masing berdasarkan children.parent_id === user.id.
  */
 export async function getParentAccountsList(): Promise<Parent[]> {
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    const parents = loadLocalParents();
+    const children = loadLocalChildren();
+    return parents.map((p) => {
+      const owned = children.filter((c) => c.parentId === p.id);
+      return {
+        ...p,
+        childrenCount: owned.length,
+        children: owned.map((ch) => ({
+          id: ch.id,
+          name: ch.name,
+          age: `${ch.ageMonths} Bulan`,
+          status: ch.stuntingStatus,
+          relation: "Anak Kandung",
+        })),
+      };
+    });
+  }
+
   try {
     const [usersRes, profilesRes, childrenList] = await Promise.all([
       supabase
@@ -451,6 +531,27 @@ export async function getParentAccountById(
   parentUserId: string
 ): Promise<{ parent: Parent | null; children: Child[] }> {
   if (!parentUserId) return { parent: null, children: [] };
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    const children = loadLocalChildren().filter((c) => c.parentId === parentUserId);
+    const parentFound = loadLocalParents().find((p) => p.id === parentUserId) || null;
+    if (!parentFound) return { parent: null, children: [] };
+    return {
+      parent: {
+        ...parentFound,
+        childrenCount: children.length,
+        children: children.map((ch) => ({
+          id: ch.id,
+          name: ch.name,
+          age: `${ch.ageMonths} Bulan`,
+          status: ch.stuntingStatus,
+          relation: "Anak Kandung",
+        })),
+      },
+      children,
+    };
+  }
+
   try {
     const [userRes, profRes, childrenList] = await Promise.all([
       supabase
@@ -556,6 +657,143 @@ export async function updateParentProfile(
 }
 
 /**
+ * Menambahkan data balita baru beserta relasi dua orang tua & status gizi fuzzy awal.
+ * Menyimpan langsung ke Supabase saat sesi aktif tersedia, atau ke Local Store persisten pada mode lokal/demo.
+ */
+export async function createChildWithFamily(
+  payload: CreateChildFamilyPayload
+): Promise<{ child: Child | null; mode: "supabase" | "local"; error?: string }> {
+  const activeUserId = await getActiveSupabaseUserId();
+
+  if (!activeUserId) {
+    const localChild = addLocalChildWithFamily(payload);
+    return { child: localChild, mode: "local" };
+  }
+
+  try {
+    const cleanPosyandu = normalizePosyanduName(payload.posyandu);
+
+    // 1. Resolve posyandu_id dari tabel posyandus
+    let resolvedPosyanduId = payload.posyanduId && UUID_REGEX.test(payload.posyanduId)
+      ? payload.posyanduId
+      : DEFAULT_POSYANDU_ID;
+
+    const { data: posyanduRows } = await supabase
+      .from("posyandus")
+      .select("id, name");
+
+    if (posyanduRows && posyanduRows.length > 0) {
+      const matched = posyanduRows.find(
+        (p: { id: string; name: string }) =>
+          p.name.trim().toLowerCase() === cleanPosyandu.toLowerCase() ||
+          p.name.trim().toLowerCase().includes(cleanPosyandu.toLowerCase())
+      );
+      if (matched?.id) resolvedPosyanduId = matched.id;
+    }
+
+    // 2. Resolve parent_id dari parent_profiles jika sudah ada akun terdaftar
+    let resolvedParentId: string | null =
+      payload.parentId && UUID_REGEX.test(payload.parentId) ? payload.parentId : null;
+
+    if (!resolvedParentId && (payload.motherNik || payload.motherName || payload.fatherNik)) {
+      const { data: profRows } = await supabase
+        .from("parent_profiles")
+        .select("user_id, full_name, nik");
+      const matchedProf = (profRows ?? []).find(
+        (p: { user_id: string; full_name?: string; nik?: string }) =>
+          (payload.motherNik && p.nik && p.nik === payload.motherNik.trim()) ||
+          (payload.fatherNik && p.nik && p.nik === payload.fatherNik.trim()) ||
+          (payload.motherName &&
+            p.full_name &&
+            p.full_name.trim().toLowerCase() === payload.motherName.trim().toLowerCase())
+      );
+      if (matchedProf?.user_id) {
+        resolvedParentId = matchedProf.user_id;
+      }
+    }
+
+    // 3. Insert ke tabel children
+    const { data: insertedChild, error: insertError } = await supabase
+      .from("children")
+      .insert({
+        child_name: payload.childName.trim(),
+        nik: payload.nik.trim() || null,
+        birth_date: payload.birthDate,
+        gender: payload.gender,
+        parent_id: resolvedParentId,
+        posyandu_id: resolvedPosyanduId,
+        birth_weight_kg: payload.birthWeightKg,
+        birth_height_cm: payload.birthHeightCm,
+        is_prematur: payload.isPrematur ?? false,
+        gestational_age_weeks: payload.gestationalAgeWeeks ?? 40,
+      })
+      .select()
+      .single();
+
+    if (insertError || !insertedChild) {
+      return {
+        child: null,
+        mode: "supabase",
+        error: insertError?.message || "Gagal menyimpan data balita ke Supabase.",
+      };
+    }
+
+    const { child, initialExam, fuzzy } = buildChildAndFuzzy({
+      ...payload,
+      id: insertedChild.id,
+      parentId: resolvedParentId || "",
+      posyandu: cleanPosyandu,
+      posyanduId: resolvedPosyanduId,
+    });
+
+    // 4. Simpan pengukuran awal & hasil analisis fuzzy ke growth_measurements + growth_assessments
+    if (payload.birthWeightKg > 0 && payload.birthHeightCm > 0) {
+      const { data: ms, error: mErr } = await supabase
+        .from("growth_measurements")
+        .insert({
+          child_id: insertedChild.id,
+          posyandu_id: resolvedPosyanduId,
+          exam_date: initialExam.examDate,
+          age_in_months: Math.max(0, Math.round(payload.ageMonths)),
+          weight_kg: payload.birthWeightKg,
+          height_cm: payload.birthHeightCm,
+          measurement_method: payload.ageMonths < 24 ? "terlentang" : "berdiri",
+          recorded_by: activeUserId,
+          notes: "Registrasi balita baru & pengukuran awal.",
+          status: "validated",
+        })
+        .select("id")
+        .single();
+
+      if (!mErr && ms?.id) {
+        await supabase.from("growth_assessments").insert({
+          measurement_id: ms.id,
+          z_score_tb_u: 0,
+          z_score_bb_u: 0,
+          z_score_bb_tb: 0,
+          stunting_status: fuzzy.statusGizi.pbu,
+          wasting_status: fuzzy.statusGizi.imtu,
+          risk_flag: child.riskFlag,
+          action_advice:
+            fuzzy.statusGizi.pbu === "Stunting" || fuzzy.statusGizi.imtu === "Risiko Wasting"
+              ? "Perlu pemantauan gizi & konsultasi kader Posyandu."
+              : "Pertahankan pola makan seimbang dan penimbangan rutin bulanan.",
+          algorithm_version: "FUZZY-WHO-2020",
+        });
+      }
+    }
+
+    return { child, mode: "supabase" };
+  } catch (err) {
+    return {
+      child: null,
+      mode: "supabase",
+      error: err instanceof Error ? err.message : "Terjadi kesalahan saat menyimpan data balita.",
+    };
+  }
+}
+
+/**
  * Menambahkan data balita baru ke Supabase
  */
 export async function createChildRecord(payload: {
@@ -607,6 +845,22 @@ export async function uploadExaminationPhoto(
   childId: string,
   fileBlob: Blob
 ): Promise<{ publicUrl: string | null; warning?: string }> {
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    // Mode lokal: ubah menjadi Data URL agar pratinjau foto tetap tersimpan di localStorage
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Gagal membaca file foto"));
+        reader.readAsDataURL(fileBlob);
+      });
+      return { publicUrl: dataUrl || null };
+    } catch {
+      return { publicUrl: null };
+    }
+  }
+
   try {
     const filePath = `${childId}/${Date.now()}.jpg`;
     const { error: uploadError } = await supabase.storage
@@ -641,7 +895,8 @@ export async function uploadExaminationPhoto(
 }
 
 /**
- * Mencatat hasil pengukuran antropometri & interpretasi Z-Score
+ * Mencatat hasil pengukuran antropometri & interpretasi Fuzzy Logic
+ * Mendukung Supabase (saat sesi aktif) dan Local Store persisten (mode lokal/demo).
  */
 export async function recordMeasurement(payload: {
   childId: string;
@@ -653,6 +908,9 @@ export async function recordMeasurement(payload: {
   measurementMethod: "terlentang" | "berdiri";
   headCircumferenceCm?: number;
   lilaCm?: number;
+  companionName?: string;
+  companionRelation?: string;
+  companionPhone?: string;
   notes?: string;
   photoUrl?: string | null;
   status?: "validated" | "draft";
@@ -667,19 +925,40 @@ export async function recordMeasurement(payload: {
     actionAdvice: string;
   };
 }): Promise<{ measurement: Record<string, unknown> | null; photoWarning?: string; error?: string }> {
-  try {
-    const { data: authData } = await supabase.auth.getUser();
-    const userId = payload.recordedBy || authData.user?.id;
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    const { exam } = addLocalExamRecord({
+      childId: payload.childId,
+      examDate: payload.examDate,
+      ageMonths: payload.ageInMonths,
+      weightKg: payload.weightKg,
+      heightCm: payload.heightCm,
+      method: payload.measurementMethod,
+      headCircumferenceCm: payload.headCircumferenceCm,
+      lilaCm: payload.lilaCm,
+      companionName: payload.companionName,
+      companionRelation: payload.companionRelation,
+      companionPhone: payload.companionPhone,
+      notes: payload.notes,
+      photoUrl: payload.photoUrl,
+      status: payload.status || "validated",
+      recordedBy: payload.recordedBy || "Petugas Posyandu",
+    });
+    return { measurement: exam as unknown as Record<string, unknown> };
+  }
 
-    if (!userId) {
-      return { measurement: null, error: "Sesi petugas tidak ditemukan." };
-    }
+  try {
+    const userId = payload.recordedBy || activeUserId;
+    const resolvedPosyanduId =
+      payload.posyanduId && UUID_REGEX.test(payload.posyanduId)
+        ? payload.posyanduId
+        : DEFAULT_POSYANDU_ID;
 
     const baseRow = {
       child_id: payload.childId,
-      posyandu_id: payload.posyanduId,
+      posyandu_id: resolvedPosyanduId,
       exam_date: payload.examDate,
-      age_in_months: payload.ageInMonths,
+      age_in_months: Math.max(0, Math.round(payload.ageInMonths)),
       weight_kg: payload.weightKg,
       height_cm: payload.heightCm,
       measurement_method: payload.measurementMethod,
