@@ -110,7 +110,7 @@ function LoginContent() {
 
       setTransitionMessage(
         destination.startsWith("/parent")
-          ? "Menyiapkan Ruang TumbuhKu..."
+          ? "Menyiapkan Ruang SiPenting..."
           : "Memuat Data Posyandu..."
       );
       router.push(destination);
@@ -171,7 +171,7 @@ function LoginContent() {
 
         setTransitionMessage(
           destination.startsWith("/parent")
-            ? "Menyiapkan Ruang TumbuhKu..."
+            ? "Menyiapkan Ruang SiPenting..."
             : "Memuat Data Posyandu..."
         );
         router.push(destination);
@@ -205,15 +205,17 @@ function LoginContent() {
           {/* Top Branding Section */}
           <div className="relative z-10">
             <Link href="/" className="inline-flex items-center gap-3 group">
-              <div className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center shadow-md border border-emerald-200 text-emerald-700 shrink-0 group-hover:scale-105 transition-transform">
-                <span className="material-symbols-outlined text-[26px]">eco</span>
-              </div>
+              <img
+                src="/foto/logo%20sipenting.jpg"
+                alt="Logo SiPenting"
+                className="w-11 h-11 rounded-xl object-cover shadow-md border border-emerald-200 shrink-0 group-hover:scale-105 transition-transform"
+              />
               <div className="flex flex-col">
                 <span className="font-heading text-2xl font-extrabold tracking-tight text-[#14532d]">
-                  TumbuhKu
+                  SiPenting
                 </span>
                 <span className="text-xs text-emerald-700 tracking-wide font-bold">
-                  Posyandu Ceria & KMS Digital
+                  Sistem Informasi Pemantauan Stunting
                 </span>
               </div>
             </Link>

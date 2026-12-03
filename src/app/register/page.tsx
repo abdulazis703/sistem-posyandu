@@ -89,15 +89,17 @@ export default function RegisterPage() {
           {/* Top Header / Brand Identity */}
           <div className="relative z-10 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5 sm:gap-3">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#b1f2be] flex items-center justify-center shadow-md shrink-0">
-                <span className="material-symbols-outlined text-[#00652c] text-2xl">eco</span>
-              </div>
+              <img
+                src="/foto/logo%20sipenting.jpg"
+                alt="Logo SiPenting"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover shadow-md shrink-0"
+              />
               <div>
                 <span className="font-heading text-lg sm:text-xl font-bold tracking-tight text-white block leading-tight">
-                  TumbuhKu
+                  SiPenting
                 </span>
                 <span className="text-[10px] sm:text-[11px] text-[#96d5a3] uppercase tracking-wider block">
-                  KMS & Posyandu Digital
+                  Sistem Informasi Pemantauan Stunting
                 </span>
               </div>
             </Link>
@@ -412,7 +414,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="text-center text-xs text-[#6f7a6e] mt-3">
-            © 2024 TumbuhKu KMS Digital. Dilindungi privasi kesehatan keluarga.
+            © 2024 SiPenting — Sistem Informasi Pemantauan Stunting. Dilindungi privasi kesehatan keluarga.
           </div>
         </div>
       </div>

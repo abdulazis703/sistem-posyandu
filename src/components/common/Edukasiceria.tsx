@@ -198,7 +198,7 @@ export default function Edukasiceria() {
       <div className="relative z-10 text-center max-w-2xl mx-auto mb-8 sm:mb-10">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-100/90 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-2xs mb-3">
           <span className="animate-wiggle-gentle text-base">🎈</span>
-          <span>Wahana Edukasi Interaktif TumbuhKu</span>
+          <span>Wahana Edukasi Interaktif SiPenting</span>
           <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
         </div>
         <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#14532d] font-heading tracking-tight">

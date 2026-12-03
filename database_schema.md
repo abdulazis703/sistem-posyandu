@@ -144,12 +144,30 @@ CREATE TABLE announcements (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     posyandu_id UUID REFERENCES posyandus(id) ON DELETE CASCADE, -- NULL = Global
     title VARCHAR(200) NOT NULL,
+    category VARCHAR(50) NOT NULL DEFAULT 'Pemberitahuan',
     content TEXT NOT NULL,
     event_date DATE,
+    location VARCHAR(150) DEFAULT 'Posyandu',
+    published_by VARCHAR(100) DEFAULT 'Petugas Posyandu',
+    is_important BOOLEAN DEFAULT false,
     is_published BOOLEAN DEFAULT true,
     created_by UUID REFERENCES users(id),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Enable Realtime untuk tabel announcements
+ALTER PUBLICATION supabase_realtime ADD TABLE announcements;
+
+-- RLS Policies untuk announcements
+ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
+
+-- Semua pengguna (termasuk anonim di beranda publik) dapat membaca pengumuman yang dipublikasikan
+CREATE POLICY public_read_announcements ON announcements
+FOR SELECT USING (is_published = true);
+
+-- Petugas/Admin/Kader dapat menambah, mengubah, dan menghapus pengumuman
+CREATE POLICY staff_manage_announcements ON announcements
+FOR ALL TO authenticated USING (true) WITH CHECK (true);
 ```
 
 ---

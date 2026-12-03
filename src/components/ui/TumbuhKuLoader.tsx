@@ -12,8 +12,8 @@ interface TumbuhKuLoaderProps {
 const emptySubscribe = () => () => {};
 
 export function TumbuhKuLoader({
-  message = "Menyiapkan Ruang TumbuhKu...",
-  subMessage = "Memuat data Posyandu & KMS Digital...",
+  message = "Menyiapkan Ruang SiPenting...",
+  subMessage = "Memuat data SiPenting & Posyandu Digital...",
   fullScreen = true,
 }: TumbuhKuLoaderProps) {
   const isClient = useSyncExternalStore(

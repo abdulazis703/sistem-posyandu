@@ -87,7 +87,7 @@ export default function LaporanRekapitulasiPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `Rekap_SKDN_Posyandu_${selectedYear}_${selectedMonth}.csv`);
+    link.setAttribute("download", `Rekap_SKDN_SiPenting_${selectedYear}_${selectedMonth}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -104,7 +104,7 @@ export default function LaporanRekapitulasiPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-heading text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
-              Laporan &amp; Rekapitulasi Pemeriksaan SKDN
+              Laporan &amp; Rekapitulasi Pemeriksaan SKDN — SiPenting
             </h1>
             <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-medium border border-emerald-200/60">
               Standar Kemenkes

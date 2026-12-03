@@ -123,17 +123,11 @@ export default function StaffDashboardPage() {
             <span className="text-xs font-semibold text-slate-600">Total Balita Terdaftar</span>
             <span className="text-xs text-slate-500">Sasaran Wilayah Binaan (S)</span>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex items-baseline justify-center gap-2">
-              <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
-                {loading ? "..." : totalBalita}
-              </span>
-              <span className="text-xs text-slate-500 font-medium">Jiwa</span>
-            </div>
-            <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-medium">
-              <span className="material-symbols-outlined text-[14px]">trending_up</span>
-              <span>{hasCustomData ? "Sinkron Data Impor Terkini" : "+12 anak baru bulan ini"}</span>
-            </div>
+          <div className="flex items-baseline justify-center gap-2">
+            <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+              {loading ? "..." : totalBalita}
+            </span>
+            <span className="text-xs text-slate-500 font-medium">Jiwa</span>
           </div>
         </div>
 
@@ -160,10 +154,6 @@ export default function StaffDashboardPage() {
             <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
               <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: loading ? "0%" : `${coveragePercent}%` }}></div>
             </div>
-            <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium border border-emerald-200/60">
-              <span className="material-symbols-outlined text-[14px]">schedule</span>
-              <span>Cakupan tercatat sistem</span>
-            </div>
           </div>
         </div>
 
@@ -173,17 +163,11 @@ export default function StaffDashboardPage() {
             <span className="text-xs font-semibold text-slate-600">Balita Perlu Ditinjau</span>
             <span className="text-xs text-slate-500">Atensi Klinis & Konfirmasi</span>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex items-baseline justify-center gap-2">
-              <span className="font-heading text-3xl lg:text-4xl font-extrabold text-rose-700 tracking-tight">
-                {loading ? "..." : atRiskChildren.length}
-              </span>
-              <span className="text-xs text-slate-500 font-medium">Balita</span>
-            </div>
-            <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-medium border border-rose-200/70">
-              <span className="material-symbols-outlined text-[14px]">priority_high</span>
-              <span>{stuntingCount} Stunting, {wastingCount} Risiko Wasting</span>
-            </div>
+          <div className="flex items-baseline justify-center gap-2">
+            <span className="font-heading text-3xl lg:text-4xl font-extrabold text-rose-700 tracking-tight">
+              {loading ? "..." : atRiskChildren.length}
+            </span>
+            <span className="text-xs text-slate-500 font-medium">Balita</span>
           </div>
         </div>
 
@@ -193,15 +177,9 @@ export default function StaffDashboardPage() {
             <span className="text-xs font-semibold text-slate-600">Pos Layanan Terbuka</span>
             <span className="text-xs text-slate-500">Kelurahan Sukamaju</span>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex items-baseline justify-center gap-2">
-              <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">4</span>
-              <span className="text-xs text-slate-500 font-medium">Posyandu Aktif</span>
-            </div>
-            <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-medium border border-emerald-200/60">
-              <span className="material-symbols-outlined text-[14px]">check_circle</span>
-              <span>100% Pos Terkoneksi Real-time</span>
-            </div>
+          <div className="flex items-baseline justify-center gap-2">
+            <span className="font-heading text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">4</span>
+            <span className="text-xs text-slate-500 font-medium">Posyandu Aktif</span>
           </div>
         </div>
       </section>

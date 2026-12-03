@@ -112,6 +112,7 @@ export interface Announcement {
   category: "Jadwal Posyandu" | "Imunisasi" | "Edukasi Gizi" | "Pemberitahuan";
   content: string;
   date: string;
+  createdAt?: string;
   eventDate?: string;
   location?: string;
   publishedBy: string;

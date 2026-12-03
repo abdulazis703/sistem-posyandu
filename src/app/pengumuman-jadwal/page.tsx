@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { mockAnnouncements } from "@/lib/mockData";
+import { useAnnouncementsRealtime } from "@/app/hooks/useAnnouncementsRealtime";
 import { ParentSidebar } from "@/components/common/ParentSidebar";
 import { ParentHeader } from "@/components/common/ParentHeader";
 import { ParentBottomBar } from "@/components/common/ParentBottomBar";
@@ -29,6 +29,7 @@ function PengumumanJadwalContent() {
     router.replace(`/login?redirect=${encodeURIComponent(targetUrl)}&reason=jadwal`);
   }, [router, tabParam]);
 
+  const { announcements } = useAnnouncementsRealtime();
   const [selectedFilter, setSelectedFilter] = useState<FilterTabKey | null>(null);
   const activeFilter = selectedFilter ?? getFilterFromParam(tabParam);
 
@@ -44,11 +45,11 @@ function PengumumanJadwalContent() {
     router.replace(`/pengumuman-jadwal?${params.toString()}`);
   };
 
-  const filteredAnnouncements = mockAnnouncements.filter((a) => {
+  const filteredAnnouncements = announcements.filter((a) => {
     if (activeFilter === "all") return true;
     if (activeFilter === "jadwal") return a.category === "Jadwal Posyandu";
     if (activeFilter === "imunisasi") return a.category === "Imunisasi";
-    if (activeFilter === "edukasi") return a.category === "Edukasi Gizi";
+    if (activeFilter === "edukasi") return a.category === "Edukasi Gizi" || a.category === "Pemberitahuan";
     return true;
   });
 

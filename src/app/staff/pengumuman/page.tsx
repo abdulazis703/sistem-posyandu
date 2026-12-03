@@ -2,7 +2,8 @@
 
 import React, { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { mockAnnouncements, Announcement } from "@/lib/mockData";
+import { Announcement } from "@/lib/mockData";
+import { useAnnouncementsRealtime } from "@/app/hooks/useAnnouncementsRealtime";
 
 type FilterTabKey = "all" | "jadwal" | "imunisasi" | "edukasi";
 
@@ -18,7 +19,7 @@ function PengumumanPetugasContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const [announcements, setAnnouncements] = useState<Announcement[]>(mockAnnouncements);
+  const { announcements, loading, createAnnouncement, deleteAnnouncement } = useAnnouncementsRealtime();
   const tabParam = searchParams.get("tab");
   const [selectedFilter, setSelectedFilter] = useState<FilterTabKey | null>(null);
   const activeFilter = selectedFilter ?? getFilterFromParam(tabParam);
@@ -28,6 +29,9 @@ function PengumumanPetugasContent() {
   const [content, setContent] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [location, setLocation] = useState("");
+  const [isImportant, setIsImportant] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const handleTabChange = (key: FilterTabKey) => {
     setSelectedFilter(key);
@@ -41,30 +45,41 @@ function PengumumanPetugasContent() {
     router.replace(`/staff/pengumuman?${params.toString()}`);
   };
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newAnn: Announcement = {
-      id: `ann-${Date.now()}`,
-      title,
-      category,
-      content,
-      date: new Date().toISOString().split("T")[0],
-      eventDate,
-      location,
-      publishedBy: "Bidan Sri Wahyuni",
-      isImportant: true,
-    };
-    setAnnouncements([newAnn, ...announcements]);
-    setShowModal(false);
-    setTitle("");
-    setContent("");
-    setEventDate("");
-    setLocation("");
+    setSubmitting(true);
+    setStatusMessage(null);
+    try {
+      const res = await createAnnouncement({
+        title,
+        category,
+        content,
+        eventDate: eventDate || undefined,
+        location: location || undefined,
+        publishedBy: "Bidan Sri Wahyuni",
+        isImportant,
+      });
+      if (res.announcement) {
+        setShowModal(false);
+        setTitle("");
+        setContent("");
+        setEventDate("");
+        setLocation("");
+        setIsImportant(true);
+        setStatusMessage(
+          res.mode === "supabase"
+            ? "Pengumuman berhasil dipublikasikan secara real-time."
+            : "Pengumuman disimpan secara lokal (mode pratinjau)."
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm("Hapus pengumuman ini?")) {
-      setAnnouncements(announcements.filter((a) => a.id !== id));
+      await deleteAnnouncement(id);
     }
   };
 
@@ -72,7 +87,7 @@ function PengumumanPetugasContent() {
     if (activeFilter === "all") return true;
     if (activeFilter === "jadwal") return a.category === "Jadwal Posyandu";
     if (activeFilter === "imunisasi") return a.category === "Imunisasi";
-    if (activeFilter === "edukasi") return a.category === "Edukasi Gizi";
+    if (activeFilter === "edukasi") return a.category === "Edukasi Gizi" || a.category === "Pemberitahuan";
     return true;
   });
 
@@ -126,9 +141,27 @@ function PengumumanPetugasContent() {
         ))}
       </div>
 
+      {statusMessage && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center justify-between gap-2">
+          <span>{statusMessage}</span>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            className="text-emerald-600 hover:text-emerald-900 cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[16px]">close</span>
+          </button>
+        </div>
+      )}
+
       {/* Announcements List */}
       <div className="space-y-4">
-        {filteredAnnouncements.length === 0 ? (
+        {loading ? (
+          <div className="bg-white rounded-2xl p-10 text-center border border-slate-200/80 text-xs text-slate-500 flex items-center justify-center gap-2">
+            <span className="material-symbols-outlined animate-spin text-[18px] text-emerald-600">sync</span>
+            <span>Memuat pengumuman terbaru dari Supabase...</span>
+          </div>
+        ) : filteredAnnouncements.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80">
             <span className="material-symbols-outlined text-4xl text-slate-400 mb-2">event_busy</span>
             <p className="text-sm font-semibold text-slate-800">Belum ada pengumuman pada kategori ini</p>
@@ -233,7 +266,7 @@ function PengumumanPetugasContent() {
                   <option value="Jadwal Posyandu">Jadwal Posyandu</option>
                   <option value="Imunisasi">Jadwal Imunisasi</option>
                   <option value="Edukasi Gizi">Edukasi Gizi</option>
-                  <option value="Penting">Penting / Khusus</option>
+                  <option value="Pemberitahuan">Pemberitahuan / Penting</option>
                 </select>
               </div>
 
@@ -251,10 +284,9 @@ function PengumumanPetugasContent() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Hari & Tanggal</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Tanggal Kegiatan</label>
                   <input
-                    type="text"
-                    placeholder="Contoh: Kamis, 14 Nov 2026"
+                    type="date"
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -272,19 +304,34 @@ function PengumumanPetugasContent() {
                 </div>
               </div>
 
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isImportant}
+                  onChange={(e) => setIsImportant(e.target.checked)}
+                  className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>Tandai sebagai pengumuman penting (prioritas)</span>
+              </label>
+
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  disabled={submitting}
+                  className="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer"
+                  disabled={submitting}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer disabled:opacity-60 inline-flex items-center gap-1.5"
                 >
-                  Publikasikan Sekarang
+                  {submitting && (
+                    <span className="material-symbols-outlined animate-spin text-[16px]">sync</span>
+                  )}
+                  <span>{submitting ? "Mempublikasikan..." : "Publikasikan Sekarang"}</span>
                 </button>
               </div>
             </form>

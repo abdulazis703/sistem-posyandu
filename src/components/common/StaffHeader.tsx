@@ -21,14 +21,16 @@ export function StaffHeader({ onSearch }: StaffHeaderProps) {
         <Link
           href="/staff/dashboard"
           className="flex lg:hidden items-center gap-2 group"
-          title="TumbuhKu Petugas"
+          title="SiPenting Petugas"
         >
-          <div className="w-8 h-8 rounded-xl bg-[#15803d] flex items-center justify-center text-white shadow-xs shrink-0">
-            <span className="material-symbols-outlined text-[20px]">potted_plant</span>
-          </div>
+          <img
+            src="/foto/logo%20sipenting.jpg"
+            alt="Logo SiPenting"
+            className="w-8 h-8 rounded-lg object-cover shadow-xs shrink-0"
+          />
           <div className="hidden xs:flex flex-col">
             <span className="font-heading text-sm font-bold text-[#00652c] leading-tight truncate">
-              TumbuhKu
+              SiPenting
             </span>
             <span className="text-[9px] text-[#3f493f] leading-none truncate">
               Petugas Posyandu

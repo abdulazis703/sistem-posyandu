@@ -20,14 +20,16 @@ export function ParentHeader({ onSearch }: ParentHeaderProps) {
           <Link
             href="/parent/dashboard"
             className="flex lg:hidden items-center gap-2 group"
-            title="TumbuhKu Orang Tua"
+            title="SiPenting Orang Tua"
           >
-            <div className="w-8 h-8 rounded-xl bg-[#b1f2be]/60 flex items-center justify-center text-[#00652c] shadow-xs shrink-0">
-              <span className="material-symbols-outlined text-[20px]">eco</span>
-            </div>
+            <img
+              src="/foto/logo%20sipenting.jpg"
+              alt="Logo SiPenting"
+              className="w-8 h-8 rounded-lg object-cover shadow-xs shrink-0"
+            />
             <div className="hidden xs:flex flex-col">
               <span className="font-heading text-sm font-bold text-[#00652c] leading-tight truncate">
-                TumbuhKu
+                SiPenting
               </span>
               <span className="text-[9px] text-[#4b5a53] leading-none truncate">
                 Orang Tua

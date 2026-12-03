@@ -2,10 +2,13 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { mockAnnouncements } from "@/lib/mockData";
+import { Announcement } from "@/lib/mockData";
+import { useAnnouncementsRealtime } from "@/app/hooks/useAnnouncementsRealtime";
 
 export default function LandingPage() {
   const [announcementFilter, setAnnouncementFilter] = useState("all");
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null);
+  const { announcements, loading: announcementsLoading } = useAnnouncementsRealtime();
   const [activeSection, setActiveSection] = useState("beranda");
   const heroVideoRef = React.useRef<HTMLVideoElement>(null);
 
@@ -38,13 +41,15 @@ export default function LandingPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const filteredAnnouncements = mockAnnouncements.filter((item) => {
-    if (announcementFilter === "all") return true;
-    if (announcementFilter === "jadwal") return item.category === "Jadwal Posyandu";
-    if (announcementFilter === "imunisasi") return item.category === "Imunisasi";
-    if (announcementFilter === "edukasi") return item.category === "Edukasi Gizi" || item.category === "Pemberitahuan";
-    return true;
-  });
+  const filteredAnnouncements = announcements
+    .filter((item) => {
+      if (announcementFilter === "all") return true;
+      if (announcementFilter === "jadwal") return item.category === "Jadwal Posyandu";
+      if (announcementFilter === "imunisasi") return item.category === "Imunisasi";
+      if (announcementFilter === "edukasi") return item.category === "Edukasi Gizi" || item.category === "Pemberitahuan";
+      return true;
+    })
+    .slice(0, 4);
   return (
     <div className="min-h-screen flex flex-col antialiased bg-[#f7faf8] text-[#1f2937]">
       {/* 1. STICKY NAVBAR */}
@@ -52,27 +57,17 @@ export default function LandingPage() {
         <div className="max-w-[1240px] mx-auto px-6 h-20 flex items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-[#15803d] flex items-center justify-center text-white shadow-sm shadow-[#15803d]/20 group-hover:scale-105 transition-transform">
-              <svg
-                className="w-6 h-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 22v-9" />
-                <path d="M12 13C8.5 13 4 9.5 4 4c5.5 0 8 4.5 8 9z" fill="rgba(255,255,255,0.2)" />
-                <path d="M12 9c3.5 0 8-3.5 8-7-4.5 0-7 3.5-8 7z" fill="rgba(255,255,255,0.2)" />
-              </svg>
-            </div>
+            <img
+              src="/foto/logo%20sipenting.jpg"
+              alt="Logo SiPenting"
+              className="w-10 h-10 rounded-xl object-cover shadow-sm border border-emerald-200/70 shrink-0 group-hover:scale-105 transition-transform"
+            />
             <div>
               <span className="text-xl font-extrabold tracking-tight text-[#14532d] block font-heading leading-tight">
-                TumbuhKu
+                SiPenting
               </span>
-              <span className="text-[11px] font-medium text-emerald-700 uppercase tracking-wider block">
-                Posyandu Digital KMS
+              <span className="text-[10px] font-medium text-emerald-700 uppercase tracking-wider block">
+                Sistem Informasi Pemantauan Stunting
               </span>
             </div>
           </Link>
@@ -326,7 +321,12 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {/* Fitur 1: Buku KMS Digital */}
-            <div className="bg-white rounded-2xl overflow-hidden border border-[#e2ebe5] shadow-xs hover:shadow-md hover:border-emerald-200 transition-all flex flex-col justify-between group">
+            <a
+              href="/buku%20KIA/Buku_KIA_2024.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-white rounded-2xl overflow-hidden border border-[#e2ebe5] shadow-xs hover:shadow-md hover:border-emerald-200 transition-all flex flex-col justify-between group cursor-pointer"
+            >
               <div className="relative aspect-[16/9] w-full overflow-hidden bg-emerald-100">
                 <img
                   src="/foto/Buku%20KMS.jpg"
@@ -344,16 +344,18 @@ export default function LandingPage() {
                     Buku KIA/KMS digital yang selalu tersimpan rapi dan dapat diakses kapan saja dari ponsel.
                   </p>
                 </div>
-                <span className="mt-4 pt-3 border-t border-gray-100 text-xs font-semibold text-[#15803d] flex items-center gap-1">Akses Mandiri Ibu & Ayah →</span>
+                <span className="mt-4 pt-3 border-t border-gray-100 text-xs font-semibold text-[#15803d] flex items-center gap-1 group-hover:underline">
+                  Akses Mandiri Ibu &amp; Ayah →
+                </span>
               </div>
-            </div>
+            </a>
 
-            {/* Fitur 2: Kalkulator Z-Score Otomatis */}
+            {/* Fitur 2: Kalkulator Fuzzy */}
             <div className="bg-white rounded-2xl overflow-hidden border border-[#e2ebe5] shadow-xs hover:shadow-md hover:border-emerald-200 transition-all flex flex-col justify-between group">
               <div className="relative aspect-[16/9] w-full overflow-hidden bg-emerald-100">
                 <img
                   src="/foto/Kalkulator.jpg"
-                  alt="Kalkulator Z-Score Otomatis"
+                  alt="Kalkulator Fuzzy"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
@@ -361,10 +363,10 @@ export default function LandingPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="material-symbols-outlined text-[20px] text-[#15803d]">calculate</span>
-                    <h3 className="text-base font-bold text-[#14532d] font-heading">Kalkulator Z-Score Otomatis</h3>
+                    <h3 className="text-base font-bold text-[#14532d] font-heading">Kalkulator Fuzzy</h3>
                   </div>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Kalkulasi instan antropometri BB/U, TB/U, dan BB/TB sesuai standar baku WHO & Kemenkes.
+                    Kalkulasi instan status gizi PB/U, BB/U, dan IMT/U menggunakan logika fuzzy standar WHO &amp; Kemenkes.
                   </p>
                 </div>
                 <span className="mt-4 pt-3 border-t border-gray-100 text-xs font-semibold text-[#15803d] flex items-center gap-1">Presisi Standar WHO →</span>
@@ -555,6 +557,18 @@ export default function LandingPage() {
           </div>
 
           {/* Cards Grid */}
+          {announcementsLoading ? (
+            <div className="bg-slate-50 rounded-2xl p-10 text-center border border-slate-200 text-xs text-slate-500 flex items-center justify-center gap-2">
+              <span className="material-symbols-outlined animate-spin text-[18px] text-emerald-600">sync</span>
+              <span>Memuat jadwal & pengumuman terbaru...</span>
+            </div>
+          ) : filteredAnnouncements.length === 0 ? (
+            <div className="bg-slate-50 rounded-2xl p-12 text-center border border-slate-200">
+              <span className="material-symbols-outlined text-4xl text-slate-400 mb-2">event_busy</span>
+              <p className="text-sm font-semibold text-slate-800">Belum ada jadwal atau berita pada kategori ini</p>
+              <p className="text-xs text-slate-500 mt-1">Pengumuman terbaru dari petugas Posyandu akan tampil otomatis secara real-time.</p>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {filteredAnnouncements.map((item) => {
               // Menggunakan file foto lokal dari folder /foto/ sesuai instruksi pengguna
@@ -639,20 +653,15 @@ export default function LandingPage() {
 
                       <div className="pt-2 flex items-center justify-between">
                         <span className="text-xs text-slate-400">{item.publishedBy}</span>
-                        <Link
-                          href={`/login?redirect=/parent/pengumuman&reason=jadwal&tab=${
-                            item.category === "Jadwal Posyandu"
-                              ? "jadwal-posyandu"
-                              : item.category === "Imunisasi"
-                              ? "jadwal-imunisasi"
-                              : "edukasi-gizi"
-                          }`}
-                          title="Masuk untuk membaca info lengkap"
-                          className="text-xs font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 group/btn"
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAnnouncement(item)}
+                          title="Baca detail informasi"
+                          className="text-xs font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 group/btn cursor-pointer"
                         >
                           <span>Baca Info</span>
                           <span className="material-symbols-outlined text-[14px] group-hover/btn:translate-x-0.5 transition-transform">arrow_forward</span>
-                        </Link>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -660,6 +669,88 @@ export default function LandingPage() {
               );
             })}
           </div>
+          )}
+
+          {/* Modal Detail Baca Info */}
+          {selectedAnnouncement && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <div
+                className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+                onClick={() => setSelectedAnnouncement(null)}
+              />
+              <div className="relative w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-slate-200 z-10 space-y-4">
+                <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        {selectedAnnouncement.category}
+                      </span>
+                      {selectedAnnouncement.isImportant && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold">
+                          Penting
+                        </span>
+                      )}
+                      <span className="text-[11px] text-slate-500">
+                        Diterbitkan {selectedAnnouncement.date}
+                      </span>
+                    </div>
+                    <h3 className="font-heading text-lg font-bold text-slate-900 leading-snug">
+                      {selectedAnnouncement.title}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAnnouncement(null)}
+                    className="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer"
+                    aria-label="Tutup modal"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">close</span>
+                  </button>
+                </div>
+
+                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                  {selectedAnnouncement.content}
+                </p>
+
+                {(selectedAnnouncement.eventDate || selectedAnnouncement.location) && (
+                  <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200/70 text-xs text-slate-700 space-y-1.5">
+                    {selectedAnnouncement.eventDate && (
+                      <p className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[16px] text-emerald-600">calendar_today</span>
+                        <span>Tanggal Kegiatan: <strong className="text-slate-900">{selectedAnnouncement.eventDate}</strong></span>
+                      </p>
+                    )}
+                    {selectedAnnouncement.location && (
+                      <p className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-[16px] text-emerald-600">location_on</span>
+                        <span>Lokasi: <strong className="text-slate-900">{selectedAnnouncement.location}</strong></span>
+                      </p>
+                    )}
+                    <p className="flex items-center gap-2 text-slate-500">
+                      <span className="material-symbols-outlined text-[16px] text-emerald-600">person</span>
+                      <span>Oleh: {selectedAnnouncement.publishedBy}</span>
+                    </p>
+                  </div>
+                )}
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAnnouncement(null)}
+                    className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                  <Link
+                    href="/login?redirect=/parent/pengumuman&reason=jadwal"
+                    className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+                  >
+                    Buka Portal Orang Tua
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Quick Info Strip */}
           <div className="mt-10 p-5 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -704,7 +795,7 @@ export default function LandingPage() {
               Alur Mudah
             </span>
             <h2 className="text-3xl md:text-4xl font-extrabold text-[#14532d] font-heading">
-              Cara Kerja TumbuhKu
+              Cara Kerja SiPenting
             </h2>
             <p className="text-slate-500 mt-2 text-xs sm:text-sm">
               Tiga langkah mudah menghubungkan meja penimbangan Posyandu langsung ke ponsel keluarga.
@@ -780,7 +871,7 @@ export default function LandingPage() {
               <span className="material-symbols-outlined text-[16px]">info</span>
             </div>
             <p className="text-xs sm:text-sm text-slate-600">
-              <strong className="text-slate-800 font-semibold">Pemberitahuan Kesehatan:</strong> Hasil penimbangan dan analisis grafik pada TumbuhKu bersifat indikasi awal dan bukan diagnosis medis. Konsultasikan selalu perkembangan anak Anda dengan dokter atau tenaga kesehatan di Puskesmas terdekat.
+              <strong className="text-slate-800 font-semibold">Pemberitahuan Kesehatan:</strong> Hasil penimbangan dan analisis grafik pada SiPenting bersifat indikasi awal dan bukan diagnosis medis. Konsultasikan selalu perkembangan anak Anda dengan dokter atau tenaga kesehatan di Puskesmas terdekat.
             </p>
           </div>
         </div>
@@ -792,13 +883,15 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-[#166534]/80">
             <div className="lg:col-span-2 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#15803d] flex items-center justify-center text-white border border-[#16a34a]">
-                  <span className="material-symbols-outlined text-[24px]">potted_plant</span>
-                </div>
+                <img
+                  src="/foto/logo%20sipenting.jpg"
+                  alt="Logo SiPenting"
+                  className="w-10 h-10 rounded-xl object-cover border border-emerald-500/40 shrink-0"
+                />
                 <div>
-                  <span className="text-xl font-bold tracking-tight text-white font-heading">TumbuhKu</span>
+                  <span className="text-xl font-bold tracking-tight text-white font-heading">SiPenting</span>
                   <span className="text-[11px] font-medium text-emerald-300 uppercase tracking-wider block">
-                    Sistem Pantau Gizi & KMS Posyandu
+                    Sistem Informasi Pemantauan Stunting
                   </span>
                 </div>
               </div>
@@ -832,7 +925,7 @@ export default function LandingPage() {
               <ul className="space-y-2.5 text-sm text-emerald-100/75">
                 <li className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-[16px] text-emerald-300">mail</span>
-                  <span>halo@tumbuhku.id</span>
+                  <span>halo@sipenting.id</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-[16px] text-emerald-300">phone</span>
@@ -846,7 +939,7 @@ export default function LandingPage() {
           </div>
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-emerald-200/70 gap-4">
-            <p>© 2024 TumbuhKu (Sistem Pantau Gizi & KMS). Seluruh hak cipta dilindungi.</p>
+            <p>© 2024 SiPenting (Sistem Informasi Pemantauan Stunting). Seluruh hak cipta dilindungi.</p>
             <div className="flex items-center gap-6">
               <span className="hover:text-white transition-colors cursor-pointer">Kebijakan Privasi</span>
               <span className="hover:text-white transition-colors cursor-pointer">Syarat & Ketentuan</span>

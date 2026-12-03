@@ -60,15 +60,17 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
       <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
         {/* Brand Header */}
         <div className="h-16 flex items-center gap-3 px-[22px] border-b border-[#f1f5f9] shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-[#15803d] flex items-center justify-center text-white shadow-sm shrink-0">
-            <span className="material-symbols-outlined text-[22px]">potted_plant</span>
-          </div>
+          <img
+            src="/foto/logo%20sipenting.jpg"
+            alt="Logo SiPenting"
+            className="w-9 h-9 rounded-lg object-cover shadow-xs shrink-0"
+          />
           <div aria-hidden={collapsed} className={cn("flex flex-col min-w-0", labelMotionClass)}>
             <span className="font-heading text-lg font-bold text-[#00652c] leading-tight whitespace-nowrap">
-              TumbuhKu
+              SiPenting
             </span>
-            <span className="text-[11px] text-[#3f493f] font-medium whitespace-nowrap">
-              Portal Petugas &amp; Kader
+            <span className="text-[10px] text-[#3f493f] font-medium whitespace-nowrap">
+              Sistem Pemantauan Stunting
             </span>
           </div>
         </div>

@@ -110,12 +110,11 @@ export default function ParentDashboardPage() {
           {/* Banner Photo Preview */}
           <div className="hidden sm:block w-full sm:w-60 md:w-72 lg:w-80 aspect-[16/10] rounded-xl overflow-hidden shadow-md border-2 border-white/20 shrink-0 bg-emerald-900">
             <img
-              src="https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=600&q=80"
-              alt="Ibu dan Balita Posyandu"
-              className="w-full h-full object-cover"
+              src="/foto/keluarga%20harmonis.jpg"
+              alt="Keluarga Harmonis Posyandu"
+              className="w-full h-full object-cover object-center"
               onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src =
-                  "https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=600&q=80";
+                (e.currentTarget as HTMLImageElement).src = "/foto/ortu-dan-balita.jpg";
               }}
             />
           </div>

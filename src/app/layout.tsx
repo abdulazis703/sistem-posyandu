@@ -4,9 +4,9 @@ import "./globals.css";
 import { TumbuhKuProvider } from "@/context/TumbuhKuContext";
 
 export const metadata: Metadata = {
-  title: "TumbuhKu - Sistem Informasi Pencatatan Balita & Deteksi Dini Stunting",
+  title: "SiPenting — Sistem Informasi Pemantauan Stunting",
   description:
-    "Aplikasi pemantauan pertumbuhan balita dan deteksi dini stunting untuk kader Posyandu dan orang tua.",
+    "SiPenting (Sistem Informasi Pemantauan Stunting) untuk pemantauan pertumbuhan balita dan deteksi dini stunting bagi kader Posyandu dan orang tua.",
 };
 
 export const viewport: Viewport = {

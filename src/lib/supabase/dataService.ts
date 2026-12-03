@@ -113,9 +113,11 @@ interface SupabaseAnnouncementRow {
   category?: Announcement["category"];
   content: string;
   created_at?: string;
-  event_date?: string;
-  location?: string;
-  is_important?: boolean;
+  event_date?: string | null;
+  location?: string | null;
+  published_by?: string | null;
+  is_important?: boolean | null;
+  is_published?: boolean | null;
 }
 
 function mapChildRow(
@@ -1173,8 +1175,49 @@ export async function recordMeasurement(payload: {
 /* Pengumuman                                                           */
 /* ------------------------------------------------------------------ */
 
+export const LOCAL_ANNOUNCEMENTS_KEY = "sipenting_announcements_v1";
+export const ANNOUNCEMENTS_SYNC_EVENT = "sipenting:announcements-updated";
+
+function mapAnnouncementRow(item: SupabaseAnnouncementRow): Announcement {
+  const createdAt = item.created_at || new Date().toISOString();
+  return {
+    id: item.id,
+    title: item.title,
+    category: item.category || "Pemberitahuan",
+    content: item.content,
+    date: createdAt.split("T")[0],
+    createdAt,
+    eventDate: item.event_date || undefined,
+    location: item.location || undefined,
+    publishedBy: item.published_by || "Petugas Posyandu",
+    isImportant: Boolean(item.is_important),
+  };
+}
+
+function readLocalAnnouncements(): Announcement[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_ANNOUNCEMENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Announcement[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalAnnouncements(items: Announcement[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LOCAL_ANNOUNCEMENTS_KEY, JSON.stringify(items));
+    window.dispatchEvent(new CustomEvent(ANNOUNCEMENTS_SYNC_EVENT));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 /**
- * Mengambil daftar pengumuman jadwal Posyandu
+ * Mengambil daftar pengumuman jadwal Posyandu langsung dari Supabase (urut created_at DESC).
  */
 export async function getAnnouncementsList(): Promise<Announcement[]> {
   try {
@@ -1184,24 +1227,139 @@ export async function getAnnouncementsList(): Promise<Announcement[]> {
       .eq("is_published", true)
       .order("created_at", { ascending: false });
 
-    if (!error && data && data.length > 0) {
-      return (data as unknown as SupabaseAnnouncementRow[]).map((item) => ({
-        id: item.id,
-        title: item.title,
-        category: item.category || "Pemberitahuan",
-        content: item.content,
-        date: item.created_at ? item.created_at.split("T")[0] : "2026-11-01",
-        eventDate: item.event_date,
-        location: item.location || "Posyandu",
-        publishedBy: "Petugas Posyandu",
-        isImportant: item.is_important,
-      }));
+    if (!error && Array.isArray(data)) {
+      const mapped = (data as unknown as SupabaseAnnouncementRow[]).map(mapAnnouncementRow);
+      // Sinkronkan cache lokal agar tetap konsisten saat offline
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(LOCAL_ANNOUNCEMENTS_KEY, JSON.stringify(mapped));
+        } catch {
+          // ignore
+        }
+      }
+      return mapped;
+    }
+
+    if (error) {
+      console.warn("Gagal memuat pengumuman dari Supabase:", error.message);
     }
   } catch (err) {
-    console.warn("Fallback to mock announcements:", err);
+    console.warn("Gagal terhubung ke Supabase untuk pengumuman:", err);
   }
 
-  return mockAnnouncements;
+  return readLocalAnnouncements();
+}
+
+export interface CreateAnnouncementPayload {
+  title: string;
+  category: Announcement["category"];
+  content: string;
+  eventDate?: string;
+  location?: string;
+  publishedBy?: string;
+  isImportant?: boolean;
+}
+
+/**
+ * Menyimpan pengumuman baru ke Supabase `announcements`.
+ */
+export async function createAnnouncement(
+  payload: CreateAnnouncementPayload
+): Promise<{ announcement: Announcement | null; mode: "supabase" | "local"; error?: string }> {
+  const nowIso = new Date().toISOString();
+  const insertBody = {
+    title: payload.title.trim(),
+    category: payload.category,
+    content: payload.content.trim(),
+    event_date: payload.eventDate || null,
+    location: payload.location?.trim() || null,
+    published_by: payload.publishedBy?.trim() || "Petugas Posyandu",
+    is_important: Boolean(payload.isImportant),
+    is_published: true,
+  };
+
+  try {
+    const { data, error } = await supabase
+      .from("announcements")
+      .insert(insertBody)
+      .select("*")
+      .single();
+
+    if (!error && data) {
+      const created = mapAnnouncementRow(data as unknown as SupabaseAnnouncementRow);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(ANNOUNCEMENTS_SYNC_EVENT));
+      }
+      return { announcement: created, mode: "supabase" };
+    }
+
+    if (error) {
+      console.warn("Insert announcements ke Supabase gagal, fallback lokal:", error.message);
+      const localItem: Announcement = {
+        id: `ann-${Date.now()}`,
+        title: insertBody.title,
+        category: insertBody.category,
+        content: insertBody.content,
+        date: nowIso.split("T")[0],
+        createdAt: nowIso,
+        eventDate: payload.eventDate || undefined,
+        location: insertBody.location || undefined,
+        publishedBy: insertBody.published_by,
+        isImportant: insertBody.is_important,
+      };
+      const existing = readLocalAnnouncements();
+      writeLocalAnnouncements([localItem, ...existing]);
+      return { announcement: localItem, mode: "local", error: error.message };
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Gagal menyimpan pengumuman";
+    const localItem: Announcement = {
+      id: `ann-${Date.now()}`,
+      title: insertBody.title,
+      category: insertBody.category,
+      content: insertBody.content,
+      date: nowIso.split("T")[0],
+      createdAt: nowIso,
+      eventDate: payload.eventDate || undefined,
+      location: insertBody.location || undefined,
+      publishedBy: insertBody.published_by,
+      isImportant: insertBody.is_important,
+    };
+    const existing = readLocalAnnouncements();
+    writeLocalAnnouncements([localItem, ...existing]);
+    return { announcement: localItem, mode: "local", error: msg };
+  }
+
+  return { announcement: null, mode: "supabase", error: "Tidak dapat menyimpan pengumuman." };
+}
+
+/**
+ * Menghapus pengumuman dari Supabase `announcements`.
+ */
+export async function deleteAnnouncement(
+  id: string
+): Promise<{ success: boolean; mode: "supabase" | "local"; error?: string }> {
+  try {
+    const { error } = await supabase.from("announcements").delete().eq("id", id);
+    if (!error) {
+      const filtered = readLocalAnnouncements().filter((item) => item.id !== id);
+      writeLocalAnnouncements(filtered);
+      return { success: true, mode: "supabase" };
+    }
+
+    console.warn("Delete announcements di Supabase gagal, fallback lokal:", error.message);
+    const filtered = readLocalAnnouncements().filter((item) => item.id !== id);
+    writeLocalAnnouncements(filtered);
+    return { success: true, mode: "local", error: error.message };
+  } catch (err) {
+    const filtered = readLocalAnnouncements().filter((item) => item.id !== id);
+    writeLocalAnnouncements(filtered);
+    return {
+      success: true,
+      mode: "local",
+      error: err instanceof Error ? err.message : "Gagal menghapus pengumuman.",
+    };
+  }
 }
 
 /* ------------------------------------------------------------------ */

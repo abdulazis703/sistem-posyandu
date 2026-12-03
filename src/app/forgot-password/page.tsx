@@ -35,11 +35,13 @@ export default function ForgotPasswordPage() {
       <div className="w-full max-w-md">
         {/* Brand */}
         <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-10 h-10 rounded-xl bg-[#15803d] flex items-center justify-center text-white shadow-sm">
-            <span className="material-symbols-outlined text-[24px]">eco</span>
-          </div>
+          <img
+            src="/foto/logo%20sipenting.jpg"
+            alt="Logo SiPenting"
+            className="w-10 h-10 rounded-xl object-cover shadow-sm shrink-0"
+          />
           <span className="font-heading text-2xl font-bold text-[#00652c]">
-            TumbuhKu
+            SiPenting
           </span>
         </div>
 

@@ -3,7 +3,7 @@
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { mockAnnouncements } from "@/lib/mockData";
+import { useAnnouncementsRealtime } from "@/app/hooks/useAnnouncementsRealtime";
 
 type FilterTabKey = "all" | "jadwal" | "imunisasi" | "edukasi";
 
@@ -18,6 +18,7 @@ function getFilterFromParam(param: string | null): FilterTabKey {
 function PengumumanParentContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { announcements, loading } = useAnnouncementsRealtime();
   const tabParam = searchParams.get("tab");
   const [selectedFilter, setSelectedFilter] = useState<FilterTabKey | null>(null);
   const activeFilter = selectedFilter ?? getFilterFromParam(tabParam);
@@ -33,11 +34,11 @@ function PengumumanParentContent() {
     router.replace(`/parent/pengumuman?${params.toString()}`, { scroll: false });
   };
 
-  const filteredAnnouncements = mockAnnouncements.filter((a) => {
+  const filteredAnnouncements = announcements.filter((a) => {
     if (activeFilter === "all") return true;
     if (activeFilter === "jadwal") return a.category === "Jadwal Posyandu";
     if (activeFilter === "imunisasi") return a.category === "Imunisasi";
-    if (activeFilter === "edukasi") return a.category === "Edukasi Gizi";
+    if (activeFilter === "edukasi") return a.category === "Edukasi Gizi" || a.category === "Pemberitahuan";
     return true;
   });
 
@@ -81,6 +82,18 @@ function PengumumanParentContent() {
       </div>
 
       {/* Announcements Grid */}
+      {loading ? (
+        <div className="bg-white rounded-2xl p-10 text-center border border-slate-200/80 text-xs text-slate-500 flex items-center justify-center gap-2">
+          <span className="material-symbols-outlined animate-spin text-[18px] text-emerald-600">sync</span>
+          <span>Memuat pengumuman & jadwal terbaru...</span>
+        </div>
+      ) : filteredAnnouncements.length === 0 ? (
+        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80">
+          <span className="material-symbols-outlined text-4xl text-slate-400 mb-2">event_busy</span>
+          <p className="text-sm font-semibold text-slate-800">Belum ada pengumuman pada kategori ini</p>
+          <p className="text-xs text-slate-500 mt-1">Informasi terbaru dari petugas Posyandu akan tampil otomatis di sini.</p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         {filteredAnnouncements.map((ann) => (
           <div
@@ -134,6 +147,7 @@ function PengumumanParentContent() {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }
