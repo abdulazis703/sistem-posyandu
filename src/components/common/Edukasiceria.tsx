@@ -503,7 +503,7 @@ export default function Edukasiceria() {
           <div className="space-y-5 max-w-3xl mx-auto">
             <div className="text-center mb-6">
               <span className="text-xs font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full border border-amber-200">
-                Uji Pengetahuan Orang Tua & Kader 🏆
+                Uji Pengetahuan Orang Tua &amp; Petugas 🏆
               </span>
               <p className="text-xs text-slate-500 mt-2">
                 Pilih jawaban Anda pada setiap pernyataan untuk membuka fakta ilmiah pencegahan stunting.

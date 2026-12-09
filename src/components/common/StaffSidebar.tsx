@@ -167,7 +167,7 @@ export function StaffSidebar({ collapsed: controlledCollapsed, onToggle }: Staff
             {currentUser?.fullName || "Bidan Sri Wahyuni, A.Md.Keb"}
           </span>
           <span className="text-[11px] text-[#6f7a6e] whitespace-nowrap truncate">
-            Petugas Pembina
+            Petugas
           </span>
         </div>
       </div>

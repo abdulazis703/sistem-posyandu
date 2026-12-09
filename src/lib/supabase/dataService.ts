@@ -85,6 +85,7 @@ interface SupabaseChildRow {
   birth_weight_kg?: number;
   birth_height_cm?: number;
   is_prematur?: boolean;
+  foto_url?: string | null;
   posyandus?: { name?: string } | null;
   growth_measurements?: SupabaseMeasurement[];
 }
@@ -179,6 +180,7 @@ function mapChildRow(
     fuzzyResult: fuzzy,
     riskFlag: fuzzy ? computeRiskFlagFromFuzzy(fuzzy) : latestAssess?.risk_flag || "NORMAL",
     isPrematur: item.is_prematur,
+    fotoUrl: item.foto_url ?? null,
   };
 }
 
@@ -201,9 +203,8 @@ export async function getChildrenList(options?: { parentId?: string }): Promise<
   }
 
   try {
-    let query = supabase
-      .from("children")
-      .select(`
+    const buildChildrenQuery = (includeFotoUrl: boolean) => {
+      const cols = `
         id,
         child_name,
         nik,
@@ -213,7 +214,7 @@ export async function getChildrenList(options?: { parentId?: string }): Promise<
         posyandu_id,
         birth_weight_kg,
         birth_height_cm,
-        is_prematur,
+        is_prematur${includeFotoUrl ? ",\n        foto_url" : ""},
         posyandus ( name ),
         growth_measurements (
           id,
@@ -231,12 +232,17 @@ export async function getChildrenList(options?: { parentId?: string }): Promise<
             risk_flag
           )
         )
-      `)
-      .order("created_at", { ascending: false });
+      `;
+      let q = supabase
+        .from("children")
+        .select(cols)
+        .order("created_at", { ascending: false });
 
-    if (options?.parentId) {
-      query = query.eq("parent_id", options.parentId);
-    }
+      if (options?.parentId) {
+        q = q.eq("parent_id", options.parentId);
+      }
+      return q;
+    };
 
     const parentProfilesQuery = options?.parentId
       ? supabase
@@ -245,10 +251,16 @@ export async function getChildrenList(options?: { parentId?: string }): Promise<
           .eq("user_id", options.parentId)
       : supabase.from("parent_profiles").select("user_id, full_name");
 
-    const [{ data, error }, { data: profilesData }] = await Promise.all([
-      query,
+    let [{ data, error }, { data: profilesData }] = await Promise.all([
+      buildChildrenQuery(true),
       parentProfilesQuery,
     ]);
+
+    if (error && error.message.toLowerCase().includes("foto_url")) {
+      const retry = await buildChildrenQuery(false);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error("getChildrenList error:", error.message);
@@ -281,39 +293,47 @@ export async function getChildById(childId: string): Promise<Child | null> {
   }
 
   try {
-    const { data, error } = await supabase
-      .from("children")
-      .select(`
-        id,
-        child_name,
-        nik,
-        gender,
-        birth_date,
-        parent_id,
-        posyandu_id,
-        birth_weight_kg,
-        birth_height_cm,
-        is_prematur,
-        posyandus ( name ),
-        growth_measurements (
+    const buildChildByIdQuery = (includeFotoUrl: boolean) =>
+      supabase
+        .from("children")
+        .select(`
           id,
-          exam_date,
-          weight_kg,
-          height_cm,
-          head_circumference_cm,
-          lila_cm,
-          growth_assessments (
-            z_score_tb_u,
-            z_score_bb_u,
-            z_score_bb_tb,
-            stunting_status,
-            wasting_status,
-            risk_flag
+          child_name,
+          nik,
+          gender,
+          birth_date,
+          parent_id,
+          posyandu_id,
+          birth_weight_kg,
+          birth_height_cm,
+          is_prematur${includeFotoUrl ? ",\n          foto_url" : ""},
+          posyandus ( name ),
+          growth_measurements (
+            id,
+            exam_date,
+            weight_kg,
+            height_cm,
+            head_circumference_cm,
+            lila_cm,
+            growth_assessments (
+              z_score_tb_u,
+              z_score_bb_u,
+              z_score_bb_tb,
+              stunting_status,
+              wasting_status,
+              risk_flag
+            )
           )
-        )
-      `)
-      .eq("id", childId)
-      .maybeSingle();
+        `)
+        .eq("id", childId)
+        .maybeSingle();
+
+    let { data, error } = await buildChildByIdQuery(true);
+    if (error && error.message.toLowerCase().includes("foto_url")) {
+      const retry = await buildChildByIdQuery(false);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data) {
       if (error) console.error("getChildById error:", error.message);
@@ -794,23 +814,38 @@ export async function createChildWithFamily(
       };
     }
 
-    // 3. Insert ke tabel children
-    const { data: insertedChild, error: insertError } = await supabase
+    // 3. Insert ke tabel children (sertakan foto_url dengan fallback jika kolom belum ada)
+    const baseChildInsert = {
+      child_name: payload.childName.trim(),
+      nik: payload.nik.trim() || null,
+      birth_date: payload.birthDate,
+      gender: payload.gender,
+      parent_id: resolvedParentId,
+      posyandu_id: resolvedPosyanduId,
+      birth_weight_kg: Number.isFinite(payload.birthWeightKg) ? payload.birthWeightKg : null,
+      birth_height_cm: Number.isFinite(payload.birthHeightCm) ? payload.birthHeightCm : null,
+      is_prematur: payload.isPrematur ?? false,
+      gestational_age_weeks: payload.gestationalAgeWeeks ?? 40,
+    };
+
+    let { data: insertedChild, error: insertError } = await supabase
       .from("children")
       .insert({
-        child_name: payload.childName.trim(),
-        nik: payload.nik.trim() || null,
-        birth_date: payload.birthDate,
-        gender: payload.gender,
-        parent_id: resolvedParentId,
-        posyandu_id: resolvedPosyanduId,
-        birth_weight_kg: Number.isFinite(payload.birthWeightKg) ? payload.birthWeightKg : null,
-        birth_height_cm: Number.isFinite(payload.birthHeightCm) ? payload.birthHeightCm : null,
-        is_prematur: payload.isPrematur ?? false,
-        gestational_age_weeks: payload.gestationalAgeWeeks ?? 40,
+        ...baseChildInsert,
+        foto_url: payload.fotoUrl ?? null,
       })
       .select()
       .single();
+
+    if (insertError && insertError.message.toLowerCase().includes("foto_url")) {
+      const retry = await supabase
+        .from("children")
+        .insert(baseChildInsert)
+        .select()
+        .single();
+      insertedChild = retry.data;
+      insertError = retry.error;
+    }
 
     if (insertError || !insertedChild) {
       return {
@@ -828,6 +863,7 @@ export async function createChildWithFamily(
       parentId: resolvedParentId || "",
       posyandu: cleanPosyandu,
       posyanduId: resolvedPosyanduId,
+      fotoUrl: insertedChild.foto_url ?? payload.fotoUrl ?? null,
     });
 
     // 4. Simpan pengukuran awal & hasil analisis fuzzy ke growth_measurements + growth_assessments
@@ -852,14 +888,17 @@ export async function createChildWithFamily(
       if (!mErr && ms?.id) {
         await supabase.from("growth_assessments").insert({
           measurement_id: ms.id,
-          z_score_tb_u: 0,
-          z_score_bb_u: 0,
-          z_score_bb_tb: 0,
+          z_score_tb_u: fuzzy.zScores.pbu,
+          z_score_bb_u: fuzzy.zScores.bbu,
+          z_score_bb_tb: fuzzy.zScores.bbtb,
           stunting_status: fuzzy.statusGizi.pbu,
-          wasting_status: fuzzy.statusGizi.imtu,
+          wasting_status: fuzzy.statusGizi.bbtb,
           risk_flag: child.riskFlag,
           action_advice:
-            fuzzy.statusGizi.pbu === "Stunting" || fuzzy.statusGizi.imtu === "Risiko Wasting"
+            fuzzy.statusGizi.pbu === "Sangat Pendek" ||
+            fuzzy.statusGizi.pbu === "Pendek" ||
+            fuzzy.statusGizi.bbtb === "Gizi Buruk" ||
+            fuzzy.statusGizi.bbtb === "Gizi Kurang"
               ? "Perlu pemantauan gizi & konsultasi kader Posyandu."
               : "Pertahankan pola makan seimbang dan penimbangan rutin bulanan.",
           algorithm_version: "FUZZY-WHO-2020",
@@ -917,6 +956,109 @@ export async function createChildRecord(payload: {
   } catch (err) {
     console.warn("createChildRecord catch error:", err);
     return null;
+  }
+}
+
+/**
+ * Mengunggah foto profil balita ke Supabase Storage (bucket: foto-balita).
+ * Mendukung JPG, PNG, dan WebP (maks 2 MB).
+ */
+export async function uploadChildProfilePhoto(
+  file: File | Blob,
+  identifier = "balita"
+): Promise<{ publicUrl: string | null; warning?: string }> {
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    // Mode lokal: simpan sebagai Data URL
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Gagal membaca file foto"));
+        reader.readAsDataURL(file);
+      });
+      return { publicUrl: dataUrl || null };
+    } catch {
+      return { publicUrl: null };
+    }
+  }
+
+  try {
+    const ext =
+      file instanceof File && file.name.includes(".")
+        ? file.name.split(".").pop()?.toLowerCase() || "jpg"
+        : "jpg";
+    const safeId = identifier.replace(/[^a-zA-Z0-9_-]/g, "") || "balita";
+    const filePath = `${safeId}/${Date.now()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("foto-balita")
+      .upload(filePath, file, {
+        contentType: file.type || "image/jpeg",
+        upsert: false,
+      });
+
+    if (uploadError) {
+      const msg = uploadError.message || "Gagal mengunggah foto profil balita.";
+      return {
+        publicUrl: null,
+        warning: msg.toLowerCase().includes("bucket")
+          ? 'Bucket penyimpanan "foto-balita" belum tersedia di Supabase Storage. Data balita tetap disimpan tanpa foto.'
+          : `Foto profil gagal diunggah (${msg}). Data balita tetap disimpan.`,
+      };
+    }
+
+    const { data: urlData } = supabase.storage
+      .from("foto-balita")
+      .getPublicUrl(filePath);
+
+    return { publicUrl: urlData?.publicUrl || null };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Kesalahan jaringan saat unggah foto";
+    return {
+      publicUrl: null,
+      warning: `Foto profil gagal diunggah (${msg}). Data balita tetap disimpan.`,
+    };
+  }
+}
+
+/**
+ * Memperbarui kolom foto_url pada tabel children untuk balita tertentu.
+ */
+export async function updateChildProfilePhoto(
+  childId: string,
+  fotoUrl: string | null
+): Promise<{ success: boolean; error?: string }> {
+  const activeUserId = await getActiveSupabaseUserId();
+  if (!activeUserId) {
+    const all = loadLocalChildren();
+    const updated = all.map((c) => (c.id === childId ? { ...c, fotoUrl } : c));
+    try {
+      localStorage.setItem("tumbuhku_local_children_v1", JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    return { success: true };
+  }
+
+  try {
+    const { error } = await supabase
+      .from("children")
+      .update({ foto_url: fotoUrl })
+      .eq("id", childId);
+
+    if (error) {
+      return {
+        success: false,
+        error: extractSupabaseErrorMessage(error, "Gagal memperbarui foto profil balita."),
+      };
+    }
+    return { success: true };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Gagal memperbarui foto profil balita.",
+    };
   }
 }
 

@@ -86,7 +86,7 @@ function LoginContent() {
       if (role === "parent" && userRole !== "parent") {
         await signOut();
         setErrorMessage(
-          'Akun tersebut adalah akun Petugas / Kader. Silakan masuk melalui tab "Petugas / Kader".'
+          'Akun tersebut adalah akun Petugas. Silakan masuk melalui tab "Petugas".'
         );
         return;
       }
@@ -101,12 +101,12 @@ function LoginContent() {
 
       const destination =
         redirectUrl &&
-        ((userRole === "parent" && !redirectUrl.startsWith("/staff")) ||
-          (userRole !== "parent" && !redirectUrl.startsWith("/parent")))
+          ((userRole === "parent" && !redirectUrl.startsWith("/staff")) ||
+            (userRole !== "parent" && !redirectUrl.startsWith("/parent")))
           ? redirectUrl
           : userRole === "parent"
-          ? "/parent/dashboard"
-          : "/staff/dashboard";
+            ? "/parent/dashboard"
+            : "/staff/dashboard";
 
       setTransitionMessage(
         destination.startsWith("/parent")
@@ -121,12 +121,19 @@ function LoginContent() {
       // Cek apakah fallback demo mode (jika env supabase belum disetup atau credentials demo)
       const cleanId = identifier.trim().toLowerCase();
       const isDemoParent = cleanId === "081234567890" || cleanId === "ibu.siti@example.com" || cleanId.includes("siti");
-      const isDemoStaff = cleanId === "kader.budi@example.com" || cleanId === "bidan.sri@example.com" || cleanId === "admin@posyandu.id" || cleanId.includes("admin") || cleanId.includes("kader");
+      const isDemoStaff =
+        cleanId === "petugas.budi@example.com" ||
+        cleanId === "kader.budi@example.com" ||
+        cleanId === "bidan.sri@example.com" ||
+        cleanId === "admin@posyandu.id" ||
+        cleanId.includes("admin") ||
+        cleanId.includes("petugas") ||
+        cleanId.includes("kader");
 
       if ((isDemoParent || isDemoStaff) && (password === "Password123!" || password === "password123")) {
         if (role === "parent" && !isDemoParent) {
           setErrorMessage(
-            'Akun tersebut adalah akun Petugas / Kader. Silakan masuk melalui tab "Petugas / Kader".'
+            'Akun tersebut adalah akun Petugas. Silakan masuk melalui tab "Petugas".'
           );
           return;
         }
@@ -152,9 +159,9 @@ function LoginContent() {
         } else {
           setDemoUser({
             id: "staff-demo",
-            email: cleanId.includes("@") ? cleanId : "kader.budi@example.com",
+            email: cleanId.includes("@") ? cleanId : "petugas.budi@example.com",
             role: "staff",
-            fullName: "Kader Posyandu",
+            fullName: "Petugas Posyandu",
             posyandu: "Posyandu Melati 01 s/d 04",
           });
         }
@@ -162,12 +169,12 @@ function LoginContent() {
         // Fallback demo redirect
         const destination =
           redirectUrl &&
-          ((role === "parent" && !redirectUrl.startsWith("/staff")) ||
-            (role === "staff" && !redirectUrl.startsWith("/parent")))
+            ((role === "parent" && !redirectUrl.startsWith("/staff")) ||
+              (role === "staff" && !redirectUrl.startsWith("/parent")))
             ? redirectUrl
             : role === "parent"
-            ? "/parent/dashboard"
-            : "/staff/dashboard";
+              ? "/parent/dashboard"
+              : "/staff/dashboard";
 
         setTransitionMessage(
           destination.startsWith("/parent")
@@ -262,9 +269,8 @@ function LoginContent() {
                       key={idx}
                       onClick={() => setCurrentTipIndex(idx)}
                       aria-label={`Pilih tips edukasi ${idx + 1}`}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        currentTipIndex === idx ? "w-5 bg-emerald-600" : "w-1.5 bg-emerald-200"
-                      }`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${currentTipIndex === idx ? "w-5 bg-emerald-600" : "w-1.5 bg-emerald-200"
+                        }`}
                     />
                   ))}
                 </div>
@@ -272,9 +278,8 @@ function LoginContent() {
 
               {/* Animated Tip Card */}
               <div
-                className={`p-4 rounded-2xl border-2 transition-all duration-300 shadow-xs flex items-start gap-3.5 bg-white ${
-                  eduTips[currentTipIndex].accent
-                }`}
+                className={`p-4 rounded-2xl border-2 transition-all duration-300 shadow-xs flex items-start gap-3.5 bg-white ${eduTips[currentTipIndex].accent
+                  }`}
               >
                 <div className="w-11 h-11 rounded-2xl bg-white shadow-2xs shrink-0 flex items-center justify-center text-emerald-700 border border-slate-200/60">
                   <span className="material-symbols-outlined text-[24px]">
@@ -332,7 +337,7 @@ function LoginContent() {
                   </span>
                 </div>
                 <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-slate-900">
-                  {role === "parent" ? "Selamat Datang Ayah & Bunda" : "Portal Masuk Petugas & Kader"}
+                  {role === "parent" ? "Selamat Datang Ayah & Bunda" : "Portal Masuk Petugas"}
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
                   {role === "parent"
@@ -361,11 +366,10 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => setRole("parent")}
-                  className={`flex-1 h-11 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    role === "parent"
+                  className={`flex-1 h-11 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${role === "parent"
                       ? "bg-white text-emerald-800 shadow-sm scale-102"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   <span className="material-symbols-outlined text-[18px]">family_restroom</span>
                   <span>Orang Tua / Wali</span>
@@ -373,14 +377,13 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => setRole("staff")}
-                  className={`flex-1 h-11 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    role === "staff"
+                  className={`flex-1 h-11 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${role === "staff"
                       ? "bg-white text-emerald-800 shadow-sm scale-102"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   <span className="material-symbols-outlined text-[18px]">badge</span>
-                  <span>Petugas / Kader</span>
+                  <span>Petugas</span>
                 </button>
               </div>
 
@@ -396,7 +399,7 @@ function LoginContent() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                    {role === "parent" ? "Nomor WhatsApp / Email Orang Tua" : "Email Petugas / ID Kader"}
+                    {role === "parent" ? "Nomor WhatsApp / Email Orang Tua" : "Email Petugas"}
                   </label>
                   <div className="relative flex items-center">
                     <span className="material-symbols-outlined absolute left-3.5 text-[18px] text-slate-400 pointer-events-none">
@@ -410,7 +413,7 @@ function LoginContent() {
                       placeholder={
                         role === "parent"
                           ? "Contoh: 081234567890 / ibu.siti@example.com"
-                          : "Contoh: kader.budi@example.com"
+                          : "Contoh: petugas.budi@example.com"
                       }
                       className="w-full h-11 pl-10 pr-4 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all"
                     />

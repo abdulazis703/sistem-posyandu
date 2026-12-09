@@ -12,7 +12,7 @@ import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 export default function GrafikPertumbuhanParentPage() {
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
-  const [activeCurveTab, setActiveCurveTab] = useState<"imt" | "tb" | "bb">("imt");
+  const [activeCurveTab, setActiveCurveTab] = useState<"bbtb" | "bb" | "tb" | "imt">("bbtb");
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [exams, setExams] = useState<ExamRecord[]>([]);
@@ -88,7 +88,7 @@ export default function GrafikPertumbuhanParentPage() {
             Belum Ada Balita Terdaftar
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-            Akun <strong>{currentUser?.fullName || "Anda"}</strong> saat ini memiliki 0 data balita di sistem Posyandu. Grafik pertumbuhan akan tampil otomatis setelah kader mendaftarkan buah hati Anda.
+            Akun <strong>{currentUser?.fullName || "Anda"}</strong> saat ini memiliki 0 data balita di sistem Posyandu. Grafik pertumbuhan akan tampil otomatis setelah petugas mendaftarkan buah hati Anda.
           </p>
           <div className="pt-2">
             <Link
@@ -152,8 +152,16 @@ export default function GrafikPertumbuhanParentPage() {
       {/* Child Header Profile Card */}
       <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-2xl flex items-center justify-center border border-emerald-200 shrink-0">
-            {activeChild.name.slice(0, 2).toUpperCase()}
+          <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-2xl flex items-center justify-center border border-emerald-200 shrink-0 overflow-hidden">
+            {activeChild.fotoUrl ? (
+              <img
+                src={activeChild.fotoUrl}
+                alt={activeChild.name}
+                className="w-16 h-16 object-cover rounded-2xl"
+              />
+            ) : (
+              activeChild.name.slice(0, 2).toUpperCase()
+            )}
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -218,10 +226,12 @@ export default function GrafikPertumbuhanParentPage() {
           </p>
           <span
             className={`text-xs font-medium mt-1 block ${
-              fuzzy.statusGizi.pbu === "Stunting" ? "text-rose-700" : "text-emerald-700"
+              fuzzy.statusGizi.pbu === "Sangat Pendek" || fuzzy.statusGizi.pbu === "Pendek"
+                ? "text-rose-700"
+                : "text-emerald-700"
             }`}
           >
-            PB/U: {fuzzy.statusGizi.pbu} ({fuzzy.inputClassification.panjangBadan})
+            PB/U: {fuzzy.statusGizi.pbu} ({fuzzy.zScores.pbu.toFixed(2)} SD)
           </span>
         </div>
 
@@ -236,14 +246,14 @@ export default function GrafikPertumbuhanParentPage() {
           </p>
           <span
             className={`text-xs font-bold mt-1 block ${
-              fuzzy.statusGizi.imtu === "Risiko Wasting"
+              fuzzy.statusGizi.imtu === "Gizi Buruk" || fuzzy.statusGizi.imtu === "Gizi Kurang"
                 ? "text-rose-700"
-                : fuzzy.statusGizi.imtu === "Gizi Lebih"
-                ? "text-amber-800"
-                : "text-emerald-800"
+                : fuzzy.statusGizi.imtu === "Gizi Baik"
+                ? "text-emerald-800"
+                : "text-amber-800"
             }`}
           >
-            {fuzzy.statusGizi.imtu} ({fuzzy.inputClassification.imt})
+            {fuzzy.statusGizi.imtu} • BB/TB: {fuzzy.statusGizi.bbtb}
           </span>
         </div>
 
@@ -309,13 +319,15 @@ export default function GrafikPertumbuhanParentPage() {
             <NutritionBadge status={fuzzy.inputClassification.beratBadan} />
           </div>
 
-          {/* 3. IMT */}
+          {/* 3. Status BB/TB */}
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
             <div>
-              <span className="text-xs font-semibold text-slate-800 block">IMT (Indeks Massa Tubuh)</span>
-              <span className="text-xs text-slate-500">{fuzzy.imt.toFixed(1)} kg/m²</span>
+              <span className="text-xs font-semibold text-slate-800 block">Status BB/TB</span>
+              <span className="text-xs text-slate-500">
+                {activeChild.weight} kg / {activeChild.height} cm ({fuzzy.zScores.bbtb.toFixed(2)} SD)
+              </span>
             </div>
-            <NutritionBadge status={fuzzy.inputClassification.imt} />
+            <NutritionBadge status={fuzzy.statusGizi.bbtb} />
           </div>
 
           {/* 4. Status PB/U */}
@@ -350,27 +362,15 @@ export default function GrafikPertumbuhanParentPage() {
       {/* Curve Navigation Selector Tabs */}
       <div className="flex border-b border-slate-200 gap-2 sm:gap-4 overflow-x-auto pb-0.5">
         <button
-          onClick={() => setActiveCurveTab("imt")}
+          onClick={() => setActiveCurveTab("bbtb")}
           className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-            activeCurveTab === "imt"
+            activeCurveTab === "bbtb"
               ? "border-emerald-600 text-emerald-800"
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
-          <span className="material-symbols-outlined text-[18px]">query_stats</span>
-          <span>Kurva IMT/U (Fuzzy Logic)</span>
-        </button>
-
-        <button
-          onClick={() => setActiveCurveTab("tb")}
-          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-            activeCurveTab === "tb"
-              ? "border-emerald-600 text-emerald-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">straighten</span>
-          <span>Kurva PB/U (Fuzzy Logic)</span>
+          <span className="material-symbols-outlined text-[18px]">accessibility_new</span>
+          <span>Kurva BB/TB</span>
         </button>
 
         <button
@@ -382,7 +382,31 @@ export default function GrafikPertumbuhanParentPage() {
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">monitor_weight</span>
-          <span>Kurva BB/U (Fuzzy Logic)</span>
+          <span>Kurva BB/U</span>
+        </button>
+
+        <button
+          onClick={() => setActiveCurveTab("tb")}
+          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            activeCurveTab === "tb"
+              ? "border-emerald-600 text-emerald-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]">straighten</span>
+          <span>Kurva PB/U</span>
+        </button>
+
+        <button
+          onClick={() => setActiveCurveTab("imt")}
+          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+            activeCurveTab === "imt"
+              ? "border-emerald-600 text-emerald-800"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]">query_stats</span>
+          <span>Kurva IMT/U</span>
         </button>
       </div>
 
@@ -390,7 +414,15 @@ export default function GrafikPertumbuhanParentPage() {
       <FuzzyGrowthChart
         child={activeChild}
         exams={exams}
-        metric={activeCurveTab === "imt" ? "imt" : activeCurveTab === "tb" ? "pb" : "bb"}
+        metric={
+          activeCurveTab === "bbtb"
+            ? "bbtb"
+            : activeCurveTab === "imt"
+            ? "imt"
+            : activeCurveTab === "tb"
+            ? "pb"
+            : "bb"
+        }
         role="parent"
       />
     </div>

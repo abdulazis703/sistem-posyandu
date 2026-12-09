@@ -30,9 +30,16 @@ export default function MonitoringTindakLanjutPage() {
           weightKg: child.weight,
           heightCm: child.height,
         });
-        const isStunting = fuzzy.statusGizi.pbu === "Stunting";
-        const isUnderweight = fuzzy.statusGizi.bbu === "Risiko Berat Badan Kurang";
-        const isWasting = fuzzy.statusGizi.imtu === "Risiko Wasting";
+        const isStunting =
+          fuzzy.statusGizi.pbu === "Sangat Pendek" || fuzzy.statusGizi.pbu === "Pendek";
+        const isUnderweight =
+          fuzzy.statusGizi.bbu === "Berat Badan Sangat Kurang" ||
+          fuzzy.statusGizi.bbu === "Berat Badan Kurang";
+        const isWasting =
+          fuzzy.statusGizi.imtu === "Gizi Buruk" ||
+          fuzzy.statusGizi.imtu === "Gizi Kurang" ||
+          fuzzy.statusGizi.bbtb === "Gizi Buruk" ||
+          fuzzy.statusGizi.bbtb === "Gizi Kurang";
         return { child, fuzzy, isStunting, isUnderweight, isWasting };
       });
   }, [children]);

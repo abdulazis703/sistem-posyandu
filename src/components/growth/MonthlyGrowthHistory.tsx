@@ -125,7 +125,7 @@ export default function MonthlyGrowthHistory({ exams, child }: MonthlyGrowthHist
               Belum ada catatan riwayat penimbangan untuk {child.name}.
             </p>
             <p className="text-xs text-slate-500">
-              Riwayat penimbangan akan muncul otomatis setelah kader mencatat pemeriksaan pada sesi Posyandu.
+              Riwayat penimbangan akan muncul otomatis setelah petugas mencatat pemeriksaan pada sesi Posyandu.
             </p>
           </div>
         ) : viewMode === "table" ? (

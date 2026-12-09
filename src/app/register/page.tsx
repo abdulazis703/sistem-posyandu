@@ -116,7 +116,7 @@ export default function RegisterPage() {
                 Tumbuh sehat dimulai dari pemantauan yang tepat.
               </h1>
               <p className="text-xs sm:text-sm lg:text-base text-[#d6e6dd] leading-relaxed">
-                Bergabung bersama ribuan orang tua dan kader Posyandu untuk memastikan tumbuh kembang balita optimal, terukur, dan bebas risiko stunting sejak dini.
+                Bergabung bersama ribuan orang tua dan petugas Posyandu untuk memastikan tumbuh kembang balita optimal, terukur, dan bebas risiko stunting sejak dini.
               </p>
             </div>
 
@@ -167,7 +167,7 @@ export default function RegisterPage() {
                 </div>
                 <h2 className="text-xs font-bold text-white mb-1">Terhubung Posyandu</h2>
                 <p className="text-[11px] text-[#96d5a3]">
-                  Sinkronisasi langsung dengan kader di meja penimbangan.
+                  Sinkronisasi langsung dengan petugas di meja penimbangan.
                 </p>
               </div>
             </div>
@@ -176,7 +176,7 @@ export default function RegisterPage() {
             <div className="p-3 sm:p-4 rounded-2xl bg-[#2e6a41]/30 border border-[#b1f2be]/20 flex items-center gap-3">
               <span className="material-symbols-outlined text-[#95f8a7] text-[20px] sm:text-[24px] shrink-0">info</span>
               <p className="text-[11px] sm:text-xs text-[#d6e6dd] leading-relaxed">
-                <strong className="text-white font-semibold">Sinkronisasi Otomatis:</strong> Begitu akun Anda dibuat, balita yang didaftarkan oleh kader dengan NIK Anda akan otomatis muncul di dashboard.
+                <strong className="text-white font-semibold">Sinkronisasi Otomatis:</strong> Begitu akun Anda dibuat, balita yang didaftarkan oleh petugas dengan NIK Anda akan otomatis muncul di dashboard.
               </p>
             </div>
           </div>

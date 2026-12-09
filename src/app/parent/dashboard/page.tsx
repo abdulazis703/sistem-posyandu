@@ -65,7 +65,7 @@ export default function ParentDashboardPage() {
               Hasil ini adalah indikasi awal dan perlu ditinjau petugas kesehatan.
             </span>
             <span className="text-xs text-slate-500">
-              Data bersumber dari penimbangan resmi kader {displayPosyandu}.
+              Data bersumber dari penimbangan resmi petugas {displayPosyandu}.
             </span>
           </div>
         </div>
@@ -236,7 +236,7 @@ export default function ParentDashboardPage() {
               Belum ada data balita yang terhubung ke akun {displayName}.
             </p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Data balita akan muncul otomatis setelah kader Posyandu mendaftarkan anak Anda ke akun orang tua ini (NIK: {currentUser?.nik || "-"}).
+              Data balita akan muncul otomatis setelah petugas Posyandu mendaftarkan anak Anda ke akun orang tua ini (NIK: {currentUser?.nik || "-"}).
             </p>
           </div>
         ) : (
@@ -257,8 +257,16 @@ export default function ParentDashboardPage() {
                   <div>
                     <div className="flex items-start justify-between pb-4 border-b border-slate-100">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center border border-emerald-200">
-                          {child.name.slice(0, 2).toUpperCase()}
+                        <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-lg flex items-center justify-center border border-emerald-200 overflow-hidden shrink-0">
+                          {child.fotoUrl ? (
+                            <img
+                              src={child.fotoUrl}
+                              alt={child.name}
+                              className="w-12 h-12 object-cover rounded-2xl"
+                            />
+                          ) : (
+                            child.name.slice(0, 2).toUpperCase()
+                          )}
                         </div>
                         <div>
                           <h3 className="font-heading text-base font-bold text-slate-900">

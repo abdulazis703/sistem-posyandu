@@ -61,7 +61,7 @@ export default function StaffDashboardPage() {
               <span className="text-xs text-slate-500 font-medium">Sinkronisasi Terakhir: 10 Menit Lalu</span>
             </div>
             <h1 className="font-heading text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
-              Dasbor Operasional Petugas &amp; Kader Posyandu
+              Dasbor Operasional Petugas Posyandu
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 leading-relaxed max-w-xl">
               Pantau kelengkapan penimbangan balita bulanan, tren pertumbuhan, dan deteksi dini risiko stunting secara terpadu.

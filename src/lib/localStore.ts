@@ -35,14 +35,20 @@ export function computeRiskFlagFromFuzzy(
   fuzzy: GrowthFuzzyResult
 ): Child["riskFlag"] {
   if (
-    fuzzy.statusGizi.pbu === "Stunting" ||
-    fuzzy.statusGizi.imtu === "Risiko Wasting"
+    fuzzy.statusGizi.pbu === "Sangat Pendek" ||
+    fuzzy.statusGizi.pbu === "Pendek" ||
+    fuzzy.statusGizi.imtu === "Gizi Buruk" ||
+    fuzzy.statusGizi.imtu === "Gizi Kurang" ||
+    fuzzy.statusGizi.bbtb === "Gizi Buruk" ||
+    fuzzy.statusGizi.bbtb === "Gizi Kurang" ||
+    fuzzy.statusGizi.bbtb === "Obesitas"
   ) {
     return "HIGH_RISK";
   }
   if (
     fuzzy.statusGizi.bbu !== "Berat Badan Normal" ||
-    fuzzy.statusGizi.imtu !== "Gizi Baik"
+    fuzzy.statusGizi.imtu !== "Gizi Baik" ||
+    fuzzy.statusGizi.bbtb !== "Gizi Baik"
   ) {
     return "MODERATE_RISK";
   }
@@ -219,6 +225,7 @@ export interface CreateChildFamilyPayload {
   caregiverRelation?: string;
   caregiverPhone?: string;
   parentId?: string;
+  fotoUrl?: string | null;
 }
 
 export function buildChildAndFuzzy(payload: CreateChildFamilyPayload): {
@@ -300,6 +307,7 @@ export function buildChildAndFuzzy(payload: CreateChildFamilyPayload): {
     fuzzyResult: fuzzy,
     riskFlag,
     isPrematur: payload.isPrematur,
+    fotoUrl: payload.fotoUrl ?? null,
   };
 
   const initialExam: ExamRecord = {

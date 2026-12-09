@@ -338,11 +338,17 @@ export default function DataBalitaPage() {
           : null;
 
         const stuntingStatus = fuzzy ? fuzzy.statusGizi.pbu : "Normal";
-        const wastingStatus = fuzzy ? fuzzy.statusGizi.imtu : "Gizi Baik";
+        const wastingStatus = fuzzy ? fuzzy.statusGizi.bbtb : "Gizi Baik";
         const bbuStatus = fuzzy ? fuzzy.statusGizi.bbu : "Berat Badan Normal";
-        const riskFlag = (stuntingStatus === "Stunting" || wastingStatus === "Risiko Wasting")
+        const isHighRisk =
+          stuntingStatus === "Sangat Pendek" ||
+          stuntingStatus === "Pendek" ||
+          wastingStatus === "Gizi Buruk" ||
+          wastingStatus === "Gizi Kurang" ||
+          wastingStatus === "Obesitas";
+        const riskFlag = isHighRisk
           ? "HIGH_RISK"
-          : (bbuStatus !== "Berat Badan Normal" || wastingStatus !== "Gizi Baik")
+          : bbuStatus !== "Berat Badan Normal" || wastingStatus !== "Gizi Baik"
             ? "MODERATE_RISK"
             : "NORMAL";
 
@@ -587,8 +593,16 @@ export default function DataBalitaPage() {
                   <tr key={child.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-5 align-middle">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center shrink-0 text-xs">
-                          {child.name.slice(0, 2).toUpperCase()}
+                        <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center shrink-0 text-xs overflow-hidden border border-emerald-200/70">
+                          {child.fotoUrl ? (
+                            <img
+                              src={child.fotoUrl}
+                              alt={child.name}
+                              className="w-9 h-9 object-cover rounded-full"
+                            />
+                          ) : (
+                            child.name.slice(0, 2).toUpperCase()
+                          )}
                         </div>
                         <div className="min-w-0">
                           <Link

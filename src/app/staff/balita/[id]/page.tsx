@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState, use, useEffect } from "react";
+import React, { useState, use, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Child, ExamRecord } from "@/lib/mockData";
-import { getChildById, getChildExamRecords } from "@/lib/supabase/dataService";
+import {
+  getChildById,
+  getChildExamRecords,
+  uploadChildProfilePhoto,
+  updateChildProfilePhoto,
+} from "@/lib/supabase/dataService";
 import { NutritionBadge } from "@/components/ui/badge";
 import { FuzzyGrowthChart } from "@/components/growth/FuzzyGrowthChart";
 import MonthlyGrowthHistory from "@/components/growth/MonthlyGrowthHistory";
@@ -23,9 +28,46 @@ export default function DetailBalitaPetugasPage({
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<"kurva" | "riwayat" | "rekomendasi">("kurva");
-  const [staffCurveType, setStaffCurveType] = useState<"imt" | "tbu" | "bbu">("imt");
+  const [staffCurveType, setStaffCurveType] = useState<"imt" | "tbu" | "bbu" | "bbtb">("bbtb");
   const [showEditModal, setShowEditModal] = useState(false);
   const [editNotes, setEditNotes] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoFeedback, setPhotoFeedback] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handleQuickPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !child) return;
+    setPhotoFeedback(null);
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setPhotoFeedback("Format foto harus JPG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setPhotoFeedback("Ukuran foto maksimal 2 MB.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const uploadRes = await uploadChildProfilePhoto(file, child.id);
+      if (uploadRes.publicUrl) {
+        const updateRes = await updateChildProfilePhoto(child.id, uploadRes.publicUrl);
+        if (updateRes.success) {
+          setChild({ ...child, fotoUrl: uploadRes.publicUrl });
+          setPhotoFeedback(uploadRes.warning || "Foto profil berhasil diperbarui.");
+        } else {
+          setPhotoFeedback(updateRes.error || "Gagal menyimpan URL foto ke database.");
+        }
+      } else {
+        setPhotoFeedback(uploadRes.warning || "Gagal mengunggah foto profil.");
+      }
+    } finally {
+      setUploadingPhoto(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  };
 
   useEffect(() => {
     if (!childId) {
@@ -131,8 +173,36 @@ export default function DetailBalitaPetugasPage({
       {/* Child Profile Header Card */}
       <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex items-start sm:items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-2xl flex items-center justify-center shrink-0 border border-emerald-200">
-            {child.name.slice(0, 2).toUpperCase()}
+          <div className="relative shrink-0 group">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-800 font-bold text-2xl flex items-center justify-center border border-emerald-200 overflow-hidden">
+              {child.fotoUrl ? (
+                <img
+                  src={child.fotoUrl}
+                  alt={child.name}
+                  className="w-16 h-16 object-cover rounded-2xl"
+                />
+              ) : (
+                child.name.slice(0, 2).toUpperCase()
+              )}
+            </div>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleQuickPhotoUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => photoInputRef.current?.click()}
+              title="Ubah Foto Profil Balita"
+              className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-xs text-emerald-700 hover:bg-emerald-50 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <span className="material-symbols-outlined text-[15px]">
+                {uploadingPhoto ? "hourglass_top" : "photo_camera"}
+              </span>
+            </button>
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -162,6 +232,9 @@ export default function DetailBalitaPetugasPage({
                 </>
               )}
             </div>
+            {photoFeedback && (
+              <p className="text-[11px] font-medium text-emerald-700 mt-1.5">{photoFeedback}</p>
+            )}
           </div>
         </div>
       </div>
@@ -174,13 +247,12 @@ export default function DetailBalitaPetugasPage({
             {child.weight} <span className="text-xs font-normal text-[#6f7a6e]">kg</span>
           </p>
           <span
-            className={`text-xs font-semibold mt-0.5 block ${
-              fuzzy.inputClassification.beratBadan === "Kurang"
+            className={`text-xs font-semibold mt-0.5 block ${fuzzy.inputClassification.beratBadan === "Kurang"
                 ? "text-rose-700"
                 : fuzzy.inputClassification.beratBadan === "Lebih"
-                ? "text-amber-700"
-                : "text-[#15803d]"
-            }`}
+                  ? "text-amber-700"
+                  : "text-[#15803d]"
+              }`}
           >
             {fuzzy.statusGizi.bbu}
           </span>
@@ -192,11 +264,12 @@ export default function DetailBalitaPetugasPage({
             {child.height} <span className="text-xs font-normal text-[#6f7a6e]">cm</span>
           </p>
           <span
-            className={`text-xs font-semibold mt-0.5 block ${
-              fuzzy.statusGizi.pbu === "Stunting" ? "text-[#ba1a1a]" : "text-[#15803d]"
-            }`}
+            className={`text-xs font-semibold mt-0.5 block ${fuzzy.statusGizi.pbu === "Sangat Pendek" || fuzzy.statusGizi.pbu === "Pendek"
+                ? "text-[#ba1a1a]"
+                : "text-[#15803d]"
+              }`}
           >
-            PB/U: {fuzzy.statusGizi.pbu} ({fuzzy.inputClassification.panjangBadan})
+            PB/U: {fuzzy.statusGizi.pbu} ({fuzzy.zScores.pbu.toFixed(2)} SD)
           </span>
         </div>
 
@@ -209,15 +282,14 @@ export default function DetailBalitaPetugasPage({
             {fuzzy.imt.toFixed(1)} <span className="text-xs font-normal text-emerald-700">kg/m²</span>
           </p>
           <span
-            className={`text-xs font-bold mt-0.5 block ${
-              fuzzy.statusGizi.imtu === "Risiko Wasting"
+            className={`text-xs font-bold mt-0.5 block ${fuzzy.statusGizi.imtu === "Gizi Buruk" || fuzzy.statusGizi.imtu === "Gizi Kurang"
                 ? "text-rose-700"
-                : fuzzy.statusGizi.imtu === "Gizi Lebih"
-                ? "text-amber-800"
-                : "text-emerald-800"
-            }`}
+                : fuzzy.statusGizi.imtu === "Gizi Baik"
+                  ? "text-emerald-800"
+                  : "text-amber-800"
+              }`}
           >
-            {fuzzy.statusGizi.imtu} ({fuzzy.inputClassification.imt})
+            {fuzzy.statusGizi.imtu} • BB/TB: {fuzzy.statusGizi.bbtb}
           </span>
         </div>
 
@@ -281,13 +353,15 @@ export default function DetailBalitaPetugasPage({
             <NutritionBadge status={fuzzy.inputClassification.beratBadan} />
           </div>
 
-          {/* 3. IMT */}
+          {/* 3. Status BB/TB */}
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
             <div>
-              <span className="text-xs font-semibold text-slate-800 block">IMT (Indeks Massa Tubuh)</span>
-              <span className="text-xs text-slate-500">{fuzzy.imt.toFixed(1)} kg/m²</span>
+              <span className="text-xs font-semibold text-slate-800 block">Status BB/TB</span>
+              <span className="text-xs text-slate-500">
+                {child.weight} kg / {child.height} cm ({fuzzy.zScores.bbtb.toFixed(2)} SD)
+              </span>
             </div>
-            <NutritionBadge status={fuzzy.inputClassification.imt} />
+            <NutritionBadge status={fuzzy.statusGizi.bbtb} />
           </div>
 
           {/* 4. Status PB/U */}
@@ -324,8 +398,8 @@ export default function DetailBalitaPetugasPage({
         <button
           onClick={() => setActiveTab("kurva")}
           className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === "kurva"
-              ? "border-[#15803d] text-[#15803d]"
-              : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
+            ? "border-[#15803d] text-[#15803d]"
+            : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
             }`}
         >
           <span className="material-symbols-outlined text-[18px]">show_chart</span>
@@ -335,8 +409,8 @@ export default function DetailBalitaPetugasPage({
         <button
           onClick={() => setActiveTab("riwayat")}
           className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === "riwayat"
-              ? "border-[#15803d] text-[#15803d]"
-              : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
+            ? "border-[#15803d] text-[#15803d]"
+            : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
             }`}
         >
           <span className="material-symbols-outlined text-[18px]">table_rows</span>
@@ -346,8 +420,8 @@ export default function DetailBalitaPetugasPage({
         <button
           onClick={() => setActiveTab("rekomendasi")}
           className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${activeTab === "rekomendasi"
-              ? "border-[#15803d] text-[#15803d]"
-              : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
+            ? "border-[#15803d] text-[#15803d]"
+            : "border-transparent text-[#6f7a6e] hover:text-[#0b1c30]"
             }`}
         >
           <span className="material-symbols-outlined text-[18px]">clinical_notes</span>
@@ -360,43 +434,62 @@ export default function DetailBalitaPetugasPage({
         <div className="space-y-4">
           <div className="flex items-center gap-2 bg-[#f1f5f9] p-1.5 rounded-xl w-fit flex-wrap">
             <button
-              onClick={() => setStaffCurveType("imt")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "imt"
-                  ? "bg-white text-[#15803d] shadow-xs"
-                  : "text-[#64748b] hover:text-[#0f172a]"
+              onClick={() => setStaffCurveType("bbtb")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "bbtb"
+                ? "bg-white text-[#15803d] shadow-xs"
+                : "text-[#64748b] hover:text-[#0f172a]"
                 }`}
             >
-              <span className="material-symbols-outlined text-[16px]">query_stats</span>
-              <span>Kurva IMT/U (Fuzzy Logic)</span>
-            </button>
-
-            <button
-              onClick={() => setStaffCurveType("tbu")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "tbu"
-                  ? "bg-white text-[#15803d] shadow-xs"
-                  : "text-[#64748b] hover:text-[#0f172a]"
-                }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">straighten</span>
-              <span>Kurva PB/U (Fuzzy Logic)</span>
+              <span className="material-symbols-outlined text-[16px]">accessibility_new</span>
+              <span>Kurva BB/TB</span>
             </button>
 
             <button
               onClick={() => setStaffCurveType("bbu")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "bbu"
-                  ? "bg-white text-[#15803d] shadow-xs"
-                  : "text-[#64748b] hover:text-[#0f172a]"
+                ? "bg-white text-[#15803d] shadow-xs"
+                : "text-[#64748b] hover:text-[#0f172a]"
                 }`}
             >
               <span className="material-symbols-outlined text-[16px]">monitor_weight</span>
-              <span>Kurva BB/U (Fuzzy Logic)</span>
+              <span>Kurva BB/U</span>
+            </button>
+
+            <button
+              onClick={() => setStaffCurveType("tbu")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "tbu"
+                ? "bg-white text-[#15803d] shadow-xs"
+                : "text-[#64748b] hover:text-[#0f172a]"
+                }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">straighten</span>
+              <span>Kurva PB/U</span>
+            </button>
+
+            <button
+              onClick={() => setStaffCurveType("imt")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "imt"
+                ? "bg-white text-[#15803d] shadow-xs"
+                : "text-[#64748b] hover:text-[#0f172a]"
+                }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">query_stats</span>
+              <span>Kurva IMT/U</span>
             </button>
           </div>
 
           <FuzzyGrowthChart
             child={child}
             exams={exams}
-            metric={staffCurveType === "imt" ? "imt" : staffCurveType === "tbu" ? "pb" : "bb"}
+            metric={
+              staffCurveType === "bbtb"
+                ? "bbtb"
+                : staffCurveType === "imt"
+                  ? "imt"
+                  : staffCurveType === "tbu"
+                    ? "pb"
+                    : "bb"
+            }
             role="staff"
           />
         </div>
@@ -423,7 +516,7 @@ export default function DetailBalitaPetugasPage({
             <div className="p-3 bg-[#f8f9ff] rounded-xl border border-[#e2ebe5] text-xs text-[#6f7a6e] space-y-1">
               <p><strong>Pemeriksaan Terakhir:</strong> {child.lastExamDate || "-"}</p>
               <p><strong>Fase Usia Fuzzy:</strong> {fuzzy.dominantAgeGroup}</p>
-              <p><strong>Status Gizi:</strong> PB/U {fuzzy.statusGizi.pbu} • BB/U {fuzzy.statusGizi.bbu} • IMT/U {fuzzy.statusGizi.imtu}</p>
+              <p><strong>Status Gizi:</strong> BB/TB {fuzzy.statusGizi.bbtb} • PB/U {fuzzy.statusGizi.pbu} • BB/U {fuzzy.statusGizi.bbu} • IMT/U {fuzzy.statusGizi.imtu}</p>
             </div>
           </div>
 

@@ -57,6 +57,7 @@ export interface Child {
   fuzzyResult?: GrowthFuzzyResult;
   riskFlag: "NORMAL" | "NOTICE" | "MODERATE_RISK" | "HIGH_RISK" | "CRITICAL";
   isPrematur?: boolean;
+  fotoUrl?: string | null;
 }
 
 export interface Parent {

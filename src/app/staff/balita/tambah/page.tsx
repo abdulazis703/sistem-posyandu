@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { calculateDetailedAge } from "@/lib/ageHelper";
 import { useTumbuhKu } from "@/context/TumbuhKuContext";
 import { Parent } from "@/lib/mockData";
-import { getParentAccountsList } from "@/lib/supabase/dataService";
+import { getParentAccountsList, uploadChildProfilePhoto } from "@/lib/supabase/dataService";
 import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 import { NutritionBadge } from "@/components/ui/badge";
 
@@ -51,6 +51,47 @@ export default function TambahBalitaPage() {
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  // Foto Profil Balita (Opsional, JPG/PNG/WebP maks. 2 MB)
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setPhotoError("Format foto harus JPG, PNG, atau WebP.");
+      if (photoInputRef.current) photoInputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setPhotoError("Ukuran foto maksimal 2 MB.");
+      if (photoInputRef.current) photoInputRef.current.value = "";
+      return;
+    }
+
+    if (photoPreview && photoPreview.startsWith("blob:")) {
+      URL.revokeObjectURL(photoPreview);
+    }
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+  };
+
+  const handleRemovePhoto = () => {
+    if (photoPreview && photoPreview.startsWith("blob:")) {
+      URL.revokeObjectURL(photoPreview);
+    }
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    setPhotoError(null);
+    if (photoInputRef.current) photoInputRef.current.value = "";
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -210,6 +251,15 @@ export default function TambahBalitaPage() {
 
     setLoading(true);
     try {
+      let uploadedFotoUrl: string | null = null;
+      if (photoFile) {
+        const uploadRes = await uploadChildProfilePhoto(photoFile, nik.trim() || childName.trim());
+        uploadedFotoUrl = uploadRes.publicUrl;
+        if (uploadRes.warning) {
+          showToast(uploadRes.warning, "info");
+        }
+      }
+
       const res = await addChildWithFamily({
         parentId: selectedParentId,
         childName: childName.trim(),
@@ -231,6 +281,7 @@ export default function TambahBalitaPage() {
         caregiverName: caregiverName.trim(),
         caregiverRelation,
         caregiverPhone: caregiverPhone.trim(),
+        fotoUrl: uploadedFotoUrl,
       });
 
       if (!res.success) {
@@ -335,6 +386,68 @@ export default function TambahBalitaPage() {
               <span className="text-[11px] bg-[#f8f9ff] px-2 py-0.5 rounded text-[#6f7a6e]">
                 Bagian 1 dari 2
               </span>
+            </div>
+
+            {/* Area Unggah Foto Profil Balita (Opsional) */}
+            <div className="p-4 rounded-2xl bg-[#f8f9ff] border border-dashed border-[#cbd5e1] flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="w-20 h-20 rounded-2xl bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center justify-center overflow-hidden shrink-0">
+                {photoPreview ? (
+                  <img
+                    src={photoPreview}
+                    alt="Pratinjau Foto Balita"
+                    className="w-20 h-20 object-cover"
+                  />
+                ) : (
+                  <span className="font-heading font-bold text-2xl">
+                    {childName.trim() ? childName.trim().slice(0, 2).toUpperCase() : "📷"}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex-1 space-y-2">
+                <div>
+                  <label className="block text-xs font-bold text-[#0b1c30]">
+                    Foto Profil Balita <span className="text-[#6f7a6e] font-normal">(Opsional)</span>
+                  </label>
+                  <p className="text-[11px] text-[#6f7a6e] mt-0.5">
+                    Format JPG, PNG, atau WebP • Maksimal 2 MB. Foto akan tampil di profil Petugas &amp; Orang Tua.
+                  </p>
+                </div>
+
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoChange}
+                  className="hidden"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="px-3.5 py-1.5 bg-white hover:bg-emerald-50 text-[#15803d] border border-emerald-200 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">add_a_photo</span>
+                    <span>{photoPreview ? "Ganti Foto" : "Pilih Foto"}</span>
+                  </button>
+
+                  {photoPreview && (
+                    <button
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      className="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                      <span>Hapus Pratinjau</span>
+                    </button>
+                  )}
+                </div>
+
+                {photoError && (
+                  <p className="text-[11px] font-semibold text-rose-600">{photoError}</p>
+                )}
+              </div>
             </div>
 
             {/* Nama Lengkap */}

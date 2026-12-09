@@ -46,9 +46,14 @@ export default function LaporanRekapitulasiPage() {
   const totalBGM = enrichedChildren.filter(
     ({ fuzzy }) =>
       fuzzy &&
-      (fuzzy.statusGizi.pbu === "Stunting" ||
-        fuzzy.statusGizi.bbu === "Risiko Berat Badan Kurang" ||
-        fuzzy.statusGizi.imtu === "Risiko Wasting")
+      (fuzzy.statusGizi.pbu === "Sangat Pendek" ||
+        fuzzy.statusGizi.pbu === "Pendek" ||
+        fuzzy.statusGizi.bbu === "Berat Badan Sangat Kurang" ||
+        fuzzy.statusGizi.bbu === "Berat Badan Kurang" ||
+        fuzzy.statusGizi.imtu === "Gizi Buruk" ||
+        fuzzy.statusGizi.imtu === "Gizi Kurang" ||
+        fuzzy.statusGizi.bbtb === "Gizi Buruk" ||
+        fuzzy.statusGizi.bbtb === "Gizi Kurang")
   ).length;
 
   const handleExportExcel = () => {

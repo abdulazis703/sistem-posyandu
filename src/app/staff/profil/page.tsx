@@ -34,7 +34,7 @@ export default function ProfilPetugasPage() {
   const [name, setName] = useState("Bidan Sri Wahyuni, A.Md.Keb");
   const [phone, setPhone] = useState("081234567890");
   const [email, setEmail] = useState("sri.wahyuni@puskesmas-sukamaju.go.id");
-  const [position, setPosition] = useState("Bidan Pembina Wilayah Kel. Sukamaju");
+  const [position, setPosition] = useState("Petugas");
 
   // Status feedback
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
@@ -192,7 +192,7 @@ export default function ProfilPetugasPage() {
 
     const normalizedEmail = switchEmail.trim().toLowerCase();
     if (!normalizedEmail || !switchPassword) {
-      setSwitchError("Email dan kata sandi Admin Kader wajib diisi.");
+      setSwitchError("Email dan kata sandi Petugas wajib diisi.");
       return;
     }
 
@@ -213,13 +213,13 @@ export default function ProfilPetugasPage() {
       if (preCheckUser) {
         if (preCheckUser.role === "parent") {
           setSwitchError(
-            "Akses ditolak. Email tersebut terdaftar sebagai akun Orang Tua, bukan Admin Kader. Hanya email yang terdaftar sebagai Admin Kader yang memiliki hak akses masuk."
+            "Akses ditolak. Email tersebut terdaftar sebagai akun Orang Tua, bukan Petugas. Hanya email yang terdaftar sebagai Petugas yang memiliki hak akses masuk."
           );
           return;
         }
         if ((preCheckUser.role !== "staff" && preCheckUser.role !== "admin") || !preCheckUser.is_active) {
           setSwitchError(
-            "Akses ditolak. Akun tersebut tidak terdaftar aktif sebagai Admin Kader."
+            "Akses ditolak. Akun tersebut tidak terdaftar aktif sebagai Petugas."
           );
           return;
         }
@@ -234,7 +234,7 @@ export default function ProfilPetugasPage() {
       if (authError || !authData.user) {
         setSwitchError(
           authError?.message ||
-            "Gagal masuk. Pastikan email terdaftar aktif sebagai Admin Kader dan kata sandi benar."
+            "Gagal masuk. Pastikan email terdaftar aktif sebagai Petugas dan kata sandi benar."
         );
         return;
       }
@@ -255,20 +255,20 @@ export default function ProfilPetugasPage() {
         await signOut();
         setSwitchError(
           verifiedUser?.role === "parent"
-            ? "Akses ditolak! Email tersebut terdaftar dengan role Orang Tua (parent). Sesi dibatalkan karena hanya Admin Kader yang memiliki hak akses masuk."
-            : "Akses ditolak! Akun tidak terdaftar sebagai Admin Kader aktif. Sesi dibatalkan."
+            ? "Akses ditolak! Email tersebut terdaftar dengan role Orang Tua (parent). Sesi dibatalkan karena hanya Petugas yang memiliki hak akses masuk."
+            : "Akses ditolak! Akun tidak terdaftar sebagai Petugas aktif. Sesi dibatalkan."
         );
         return;
       }
 
-      // 4. Berhasil beralih ke akun Admin Kader baru
+      // 4. Berhasil beralih ke akun Petugas baru
       setSwitchEmail("");
       setSwitchPassword("");
       setOpenSection(null);
       await loadStaffProfile();
       setFeedback({
         type: "success",
-        message: `Berhasil beralih ke akun Admin Kader (${verifiedUser.email}).`,
+        message: `Berhasil beralih ke akun Petugas (${verifiedUser.email}).`,
       });
       router.refresh();
     } catch (err) {
@@ -300,8 +300,8 @@ export default function ProfilPetugasPage() {
         type: "error",
         message:
           err instanceof Error
-            ? `Gagal menonaktifkan akun kader: ${err.message}`
-            : "Gagal menonaktifkan akun Admin Kader.",
+            ? `Gagal menonaktifkan akun petugas: ${err.message}`
+            : "Gagal menonaktifkan akun Petugas.",
       });
       setShowDeleteConfirm(false);
     } finally {
@@ -332,7 +332,7 @@ export default function ProfilPetugasPage() {
       {/* Header */}
       <div>
         <h1 className="font-heading text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">
-          Profil Admin Kader
+          Profil Petugas
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Pilih menu pengaturan di bawah ini untuk mengelola informasi akun, keamanan, atau sesi masuk.
@@ -471,12 +471,12 @@ export default function ProfilPetugasPage() {
                 </button>
               </form>
 
-              {/* Hapus Akun Admin Kader */}
+              {/* Hapus Akun Petugas */}
               <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-rose-700">Zona Berbahaya</p>
                   <p className="text-[11px] text-slate-500">
-                    Menonaktifkan atau menghapus akses akun Admin Kader ini dari sistem.
+                    Menonaktifkan atau menghapus akses akun Petugas ini dari sistem.
                   </p>
                 </div>
                 <button
@@ -485,7 +485,7 @@ export default function ProfilPetugasPage() {
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Hapus Akun Admin Kader</span>
+                  <span>Hapus Akun Petugas</span>
                 </button>
               </div>
             </div>
@@ -613,7 +613,7 @@ export default function ProfilPetugasPage() {
                   Beralih Akun
                 </p>
                 <p className="text-xs text-slate-500 truncate">
-                  Beralih ke akun Admin Kader terdaftar
+                  Beralih ke akun Petugas terdaftar
                 </p>
               </div>
             </div>
@@ -635,7 +635,7 @@ export default function ProfilPetugasPage() {
             <div className="overflow-hidden">
               <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-slate-100 space-y-4">
               <p className="text-xs text-slate-500 leading-relaxed">
-                Masukkan kredensial akun <strong>Admin Kader / Petugas</strong> yang terdaftar aktif. Akun Orang Tua tidak diizinkan masuk melalui panel ini.
+                Masukkan kredensial akun <strong>Petugas</strong> yang terdaftar aktif. Akun Orang Tua tidak diizinkan masuk melalui panel ini.
               </p>
 
               {switchError && (
@@ -650,7 +650,7 @@ export default function ProfilPetugasPage() {
               <form onSubmit={handleSwitchAccount} className="space-y-4 text-xs sm:text-sm">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Email Admin Kader
+                    Email Petugas
                   </label>
                   <input
                     type="email"
@@ -684,7 +684,7 @@ export default function ProfilPetugasPage() {
                   {switchingAccount ? (
                     <>
                       <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Memverifikasi Akses Kader...</span>
+                      <span>Memverifikasi Akses Petugas...</span>
                     </>
                   ) : (
                     <span>Masuk &amp; Beralih Akun</span>
@@ -696,7 +696,7 @@ export default function ProfilPetugasPage() {
           </div>
         </div>
 
-        {/* CARD 4: Sign Out */}
+        {/* CARD 4: Keluar */}
         <button
           type="button"
           onClick={() => setShowLogoutConfirm(true)}
@@ -708,10 +708,10 @@ export default function ProfilPetugasPage() {
             </div>
             <div className="min-w-0">
               <p className="font-heading text-sm sm:text-base font-bold text-rose-700">
-                Sign Out
+                Keluar
               </p>
               <p className="text-xs text-slate-500 truncate">
-                Keluar dari sesi Admin Kader pada perangkat ini
+                Keluar dari sesi Petugas pada perangkat ini
               </p>
             </div>
           </div>
@@ -752,10 +752,10 @@ export default function ProfilPetugasPage() {
                   id="staff-delete-confirm-title"
                   className="font-heading text-base font-bold text-slate-900"
                 >
-                  Hapus Akun Admin Kader?
+                  Hapus Akun Petugas?
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Akun Admin Kader ini akan dinonaktifkan dari sistem dan Anda akan diarahkan kembali ke halaman masuk.
+                  Akun Petugas ini akan dinonaktifkan dari sistem dan Anda akan diarahkan kembali ke halaman masuk.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3 pt-1">
@@ -785,7 +785,7 @@ export default function ProfilPetugasPage() {
           document.body
         )}
 
-      {/* Modal Konfirmasi Sign Out (Transisi Buka & Tutup Halus) */}
+      {/* Modal Konfirmasi Keluar (Transisi Buka & Tutup Halus) */}
       {isClient &&
         createPortal(
           <div

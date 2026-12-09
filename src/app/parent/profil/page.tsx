@@ -212,7 +212,7 @@ export default function ProfilPenggunaPage() {
       if (preCheckUser) {
         if (preCheckUser.role === "staff" || preCheckUser.role === "admin") {
           setSwitchError(
-            "Akses ditolak. Email tersebut terdaftar sebagai Admin Kader / Petugas. Hanya email terdaftar sebagai Orang Tua yang dapat masuk di portal ini."
+            "Akses ditolak. Email tersebut terdaftar sebagai Petugas. Hanya email terdaftar sebagai Orang Tua yang dapat masuk di portal ini."
           );
           return;
         }
@@ -252,7 +252,7 @@ export default function ProfilPenggunaPage() {
         await signOut();
         setSwitchError(
           verifiedUser?.role === "staff" || verifiedUser?.role === "admin"
-            ? "Akses ditolak! Email tersebut terdaftar sebagai Admin Kader / Petugas. Sesi dibatalkan karena hanya akun Orang Tua yang dapat masuk di portal ini."
+            ? "Akses ditolak! Email tersebut terdaftar sebagai Petugas. Sesi dibatalkan karena hanya akun Orang Tua yang dapat masuk di portal ini."
             : "Akses ditolak! Akun tidak terdaftar sebagai Orang Tua aktif. Sesi dibatalkan."
         );
         return;
@@ -784,7 +784,7 @@ export default function ProfilPenggunaPage() {
             <div className="overflow-hidden">
               <div className="px-4 sm:px-5 pb-5 pt-3 border-t border-slate-100 space-y-4">
               <p className="text-xs text-slate-500 leading-relaxed">
-                Masukkan kredensial akun <strong>Orang Tua</strong> yang terdaftar aktif. Akun Petugas / Admin Kader tidak dapat masuk melalui portal ini.
+                Masukkan kredensial akun <strong>Orang Tua</strong> yang terdaftar aktif. Akun Petugas tidak dapat masuk melalui portal ini.
               </p>
 
               {switchError && (
@@ -845,7 +845,7 @@ export default function ProfilPenggunaPage() {
           </div>
         </div>
 
-        {/* CARD 4: Sign Out */}
+        {/* CARD 4: Keluar */}
         <button
           type="button"
           onClick={() => setShowLogoutConfirm(true)}
@@ -857,7 +857,7 @@ export default function ProfilPenggunaPage() {
             </div>
             <div className="min-w-0">
               <p className="font-heading text-sm sm:text-base font-bold text-rose-700">
-                Sign Out
+                Keluar
               </p>
               <p className="text-xs text-slate-500 truncate">
                 Keluar dari sesi Orang Tua pada perangkat ini
@@ -934,7 +934,7 @@ export default function ProfilPenggunaPage() {
           document.body
         )}
 
-      {/* Modal Konfirmasi Sign Out (Transisi Buka & Tutup Halus) */}
+      {/* Modal Konfirmasi Keluar (Transisi Buka & Tutup Halus) */}
       {isClient &&
         createPortal(
           <div

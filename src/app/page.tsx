@@ -206,7 +206,7 @@ export default function LandingPage() {
                 <svg className="w-5 h-5 text-[#15803d]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
-                <span>Masuk Petugas & Kader</span>
+                <span>Masuk Petugas</span>
               </Link>
             </div>
 
@@ -218,7 +218,7 @@ export default function LandingPage() {
                 <div className="w-7 h-7 rounded-full bg-amber-200 border-2 border-white flex items-center justify-center text-xs font-bold text-amber-800">ID</div>
               </div>
               <span className="bg-white/80 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-slate-200/60 shadow-2xs">
-                Dipercaya ribuan kader Posyandu Melati & Puskesmas Sukamaju
+                Dipercaya ribuan petugas Posyandu Melati & Puskesmas Sukamaju
               </span>
             </div>
           </div>
@@ -315,7 +315,7 @@ export default function LandingPage() {
               Teknologi Ramah untuk Posyandu Digital
             </h2>
             <p className="text-slate-500 mt-2 text-xs sm:text-sm">
-              Alat bantu terpadu untuk pencatatan kader posyandu dan pemantauan mandiri orang tua.
+              Alat bantu terpadu untuk pencatatan petugas posyandu dan pemantauan mandiri orang tua.
             </p>
           </div>
 
@@ -812,7 +812,7 @@ export default function LandingPage() {
               </div>
               <h3 className="text-base font-bold text-[#14532d] font-heading mb-1.5">Petugas Mencatat Pemeriksaan</h3>
               <p className="text-xs text-slate-500 leading-relaxed max-w-xs">
-                Kader memasukkan data BB, TB, dan lingkar kepala balita secara cepat pada hari buka Posyandu.
+                Petugas memasukkan data BB, TB, dan lingkar kepala balita secara cepat pada hari buka Posyandu.
               </p>
             </div>
 
@@ -850,7 +850,7 @@ export default function LandingPage() {
               </div>
               <div>
                 <p className="text-sm font-bold text-[#14532d] font-heading">Siap mendigitalisasi Posyandu wilayah Anda?</p>
-                <p className="text-xs text-slate-500">Dukungan teknis dan panduan untuk seluruh kader RW dan desa.</p>
+                <p className="text-xs text-slate-500">Dukungan teknis dan panduan untuk seluruh petugas RW dan desa.</p>
               </div>
             </div>
             <Link
@@ -913,7 +913,7 @@ export default function LandingPage() {
             <div>
               <h4 className="text-sm font-bold text-white uppercase tracking-wider font-heading mb-4">Akses Cepat</h4>
               <ul className="space-y-2.5 text-sm text-emerald-100/75">
-                <li><Link href="/staff/dashboard" className="hover:text-white transition-colors">Portal Kader</Link></li>
+                <li><Link href="/staff/dashboard" className="hover:text-white transition-colors">Portal Petugas</Link></li>
                 <li><Link href="/parent/dashboard" className="hover:text-white transition-colors">Dasbor Orang Tua</Link></li>
                 <li><Link href="/staff/balita" className="hover:text-white transition-colors">Data Balita</Link></li>
                 <li><Link href="/staff/pemeriksaan" className="hover:text-white transition-colors">Catat Pemeriksaan</Link></li>

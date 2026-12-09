@@ -246,12 +246,17 @@ export default function CatatPemeriksaanPage() {
       const pbu = computedFuzzy.statusGizi.pbu;
       const bbu = computedFuzzy.statusGizi.bbu;
       const imtu = computedFuzzy.statusGizi.imtu;
-      const isStunted = pbu === "Stunting";
-      const isWasting = imtu === "Risiko Wasting";
+      const bbtb = computedFuzzy.statusGizi.bbtb;
+      const isStunted = pbu === "Sangat Pendek" || pbu === "Pendek";
+      const isWasting =
+        imtu === "Gizi Buruk" ||
+        imtu === "Gizi Kurang" ||
+        bbtb === "Gizi Buruk" ||
+        bbtb === "Gizi Kurang";
       const riskFlag =
-        isStunted || isWasting
+        isStunted || isWasting || bbtb === "Obesitas"
           ? "HIGH_RISK"
-          : bbu !== "Berat Badan Normal" || imtu !== "Gizi Baik"
+          : bbu !== "Berat Badan Normal" || imtu !== "Gizi Baik" || bbtb !== "Gizi Baik"
           ? "MODERATE_RISK"
           : "NORMAL";
 
@@ -867,48 +872,67 @@ export default function CatatPemeriksaanPage() {
             </div>
 
             {/* Advice card */}
-            <div
-              className={`p-4 rounded-xl border ${!fuzzyResult
-                  ? "bg-slate-50 border-slate-200/80 text-slate-700"
-                  : fuzzyResult.statusGizi.pbu === "Stunting" || fuzzyResult.statusGizi.imtu === "Risiko Wasting"
-                    ? "bg-rose-50 border-rose-200/80 text-rose-900"
-                    : fuzzyResult.statusGizi.bbu !== "Berat Badan Normal" || fuzzyResult.statusGizi.imtu !== "Gizi Baik"
+            {(() => {
+              const isStunted =
+                fuzzyResult?.statusGizi.pbu === "Sangat Pendek" ||
+                fuzzyResult?.statusGizi.pbu === "Pendek";
+              const isWasting =
+                fuzzyResult?.statusGizi.imtu === "Gizi Buruk" ||
+                fuzzyResult?.statusGizi.imtu === "Gizi Kurang" ||
+                fuzzyResult?.statusGizi.bbtb === "Gizi Buruk" ||
+                fuzzyResult?.statusGizi.bbtb === "Gizi Kurang";
+              const isOverweight =
+                fuzzyResult?.statusGizi.bbu !== "Berat Badan Normal" ||
+                fuzzyResult?.statusGizi.imtu !== "Gizi Baik" ||
+                fuzzyResult?.statusGizi.bbtb !== "Gizi Baik";
+
+              return (
+                <div
+                  className={`p-4 rounded-xl border ${
+                    !fuzzyResult
+                      ? "bg-slate-50 border-slate-200/80 text-slate-700"
+                      : isStunted || isWasting
+                      ? "bg-rose-50 border-rose-200/80 text-rose-900"
+                      : isOverweight
                       ? "bg-amber-50 border-amber-200/80 text-amber-900"
                       : "bg-emerald-50 border-emerald-200/70 text-emerald-900"
-                }`}
-            >
-              <div className="flex items-center gap-2 font-bold text-xs">
-                <span className="material-symbols-outlined text-[18px]">
-                  {!fuzzyResult
-                    ? "person_search"
-                    : fuzzyResult.statusGizi.pbu === "Stunting" || fuzzyResult.statusGizi.imtu === "Risiko Wasting"
-                      ? "warning"
-                      : fuzzyResult.statusGizi.bbu !== "Berat Badan Normal"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-bold text-xs">
+                    <span className="material-symbols-outlined text-[18px]">
+                      {!fuzzyResult
+                        ? "person_search"
+                        : isStunted || isWasting
+                        ? "warning"
+                        : isOverweight
                         ? "info"
                         : "verified"}
-                </span>
-                <span>
-                  {!fuzzyResult
-                    ? "Menunggu Pilihan Balita"
-                    : fuzzyResult.statusGizi.pbu === "Stunting"
-                      ? "Atensi Klinis: Indikasi Stunting"
-                      : fuzzyResult.statusGizi.imtu === "Risiko Wasting"
-                        ? "Atensi Klinis: Risiko Wasting"
-                        : fuzzyResult.statusGizi.bbu !== "Berat Badan Normal"
-                          ? "Perhatian: Pantau Tren Kenaikan BB"
-                          : "Pertumbuhan Sesuai Standar Usia"}
-                </span>
-              </div>
-              <p className="text-xs mt-1 text-slate-600 leading-relaxed">
-                {!fuzzyResult
-                  ? "Pilih balita pada kolom pencarian dan masukkan data berat serta panjang/tinggi badan untuk melihat hasil analisis fuzzy."
-                  : fuzzyResult.statusGizi.pbu === "Stunting"
-                    ? "Panjang/tinggi anak berada di bawah ambang batas rujukan normal. Dianjurkan konseling gizi dan evaluasi PMT oleh Bidan."
-                    : fuzzyResult.statusGizi.imtu === "Risiko Wasting"
-                      ? "Indeks massa tubuh anak di bawah standar. Perlu intervensi asupan tinggi kalori dan protein hewani."
-                      : "Semua indikator pertumbuhan berada dalam batas normal sistem inferensi fuzzy standar Kemenkes RI & WHO."}
-              </p>
-            </div>
+                    </span>
+                    <span>
+                      {!fuzzyResult
+                        ? "Menunggu Pilihan Balita"
+                        : isStunted
+                        ? `Atensi Klinis: Indikasi Stunting (${fuzzyResult.statusGizi.pbu})`
+                        : isWasting
+                        ? `Atensi Klinis: ${fuzzyResult.statusGizi.bbtb}`
+                        : fuzzyResult.statusGizi.bbu !== "Berat Badan Normal" ||
+                          fuzzyResult.statusGizi.bbtb !== "Gizi Baik"
+                        ? "Perhatian: Pantau Tren Berat & Gizi"
+                        : "Pertumbuhan Sesuai Standar Usia"}
+                    </span>
+                  </div>
+                  <p className="text-xs mt-1 text-slate-600 leading-relaxed">
+                    {!fuzzyResult
+                      ? "Pilih balita pada kolom pencarian dan masukkan data berat serta panjang/tinggi badan untuk melihat hasil analisis fuzzy."
+                      : isStunted
+                      ? "Panjang/tinggi anak berada di bawah -2 SD rujukan normal. Dianjurkan konseling gizi dan evaluasi PMT oleh Bidan."
+                      : isWasting
+                      ? "Berat badan menurut tinggi badan / IMT anak di bawah -2 SD. Perlu intervensi asupan tinggi kalori dan protein hewani."
+                      : "Semua indikator pertumbuhan dievaluasi sesuai standar Kemenkes RI (Permenkes No. 2/2020) & WHO."}
+                  </p>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
