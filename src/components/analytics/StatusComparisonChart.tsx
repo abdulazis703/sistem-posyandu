@@ -38,14 +38,6 @@ const statusComparisonData = [
     delta: 0,
     isImprovement: true,
   },
-  {
-    status: "Belum Diperiksa",
-    shortLabel: "Belum Diperiksa",
-    bulanLalu: 14,
-    bulanIni: 4,
-    delta: -10,
-    isImprovement: true, // Berkurang balita belum periksa menandakan cakupan naik
-  },
 ];
 
 interface TooltipPayloadItem {
@@ -135,8 +127,8 @@ export default function StatusComparisonChart() {
         </div>
       </div>
 
-      {/* Mini 4 Stat Pills */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-4">
+      {/* Mini 3 Stat Pills */}
+      <div className="grid grid-cols-3 gap-2.5 my-4">
         {statusComparisonData.map((item, idx) => (
           <div key={idx} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70 flex flex-col items-center justify-center text-center">
             <span className="text-[11px] font-semibold text-slate-600 truncate block max-w-full">
