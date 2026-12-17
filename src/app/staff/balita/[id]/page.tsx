@@ -10,7 +10,7 @@ import {
   updateChildProfilePhoto,
 } from "@/lib/supabase/dataService";
 import { NutritionBadge } from "@/components/ui/badge";
-import { FuzzyGrowthChart } from "@/components/growth/FuzzyGrowthChart";
+import { FuzzyGrowthChart, FuzzyChartMetric } from "@/components/growth/FuzzyGrowthChart";
 import MonthlyGrowthHistory from "@/components/growth/MonthlyGrowthHistory";
 import { calculateDetailedAge } from "@/lib/ageHelper";
 import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
@@ -28,7 +28,7 @@ export default function DetailBalitaPetugasPage({
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<"kurva" | "riwayat" | "rekomendasi">("kurva");
-  const [staffCurveType, setStaffCurveType] = useState<"imt" | "tbu" | "bbu" | "bbtb">("bbtb");
+  const [staffCurveType, setStaffCurveType] = useState<FuzzyChartMetric>("kms");
   const [showEditModal, setShowEditModal] = useState(false);
   const [editNotes, setEditNotes] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -430,70 +430,51 @@ export default function DetailBalitaPetugasPage({
       </div>
 
       {/* Tab 1: Kurva Pertumbuhan */}
-      {activeTab === "kurva" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 bg-[#f1f5f9] p-1.5 rounded-xl w-fit flex-wrap">
-            <button
-              onClick={() => setStaffCurveType("bbtb")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "bbtb"
-                ? "bg-white text-[#15803d] shadow-xs"
-                : "text-[#64748b] hover:text-[#0f172a]"
-                }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">accessibility_new</span>
-              <span>Kurva BB/TB</span>
-            </button>
+      {activeTab === "kurva" && (() => {
+        const isUnderTwo = child.ageMonths <= 24;
+        const isGirl = child.gender === "P";
+        const activeBtnClass = isGirl
+          ? "bg-white text-pink-700 shadow-xs border border-pink-200/70"
+          : "bg-white text-sky-700 shadow-xs border border-sky-200/70";
 
-            <button
-              onClick={() => setStaffCurveType("bbu")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "bbu"
-                ? "bg-white text-[#15803d] shadow-xs"
-                : "text-[#64748b] hover:text-[#0f172a]"
-                }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">monitor_weight</span>
-              <span>Kurva BB/U</span>
-            </button>
+        const curveTabs: { key: FuzzyChartMetric; label: string; icon: string }[] = [
+          { key: "kms", label: "KMS", icon: "monitoring" },
+          { key: "bbtb", label: isUnderTwo ? "Kurva BB/PB" : "Kurva BB/TB", icon: "accessibility_new" },
+          { key: "bb", label: "Kurva BB/U", icon: "monitor_weight" },
+          { key: "pb", label: isUnderTwo ? "Kurva PB/U" : "Kurva TB/U", icon: "straighten" },
+          { key: "imt", label: "Kurva IMT/U", icon: "query_stats" },
+          { key: "lk", label: "Lingkar Kepala", icon: "face" },
+        ];
 
-            <button
-              onClick={() => setStaffCurveType("tbu")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "tbu"
-                ? "bg-white text-[#15803d] shadow-xs"
-                : "text-[#64748b] hover:text-[#0f172a]"
-                }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">straighten</span>
-              <span>Kurva PB/U</span>
-            </button>
+        return (
+          <div className="space-y-4">
+            <div className="flex items-center gap-1.5 bg-[#f1f5f9] p-1.5 rounded-xl overflow-x-auto max-w-full">
+              {curveTabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setStaffCurveType(t.key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                    staffCurveType === t.key
+                      ? activeBtnClass
+                      : "text-[#64748b] hover:text-[#0f172a]"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </div>
 
-            <button
-              onClick={() => setStaffCurveType("imt")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${staffCurveType === "imt"
-                ? "bg-white text-[#15803d] shadow-xs"
-                : "text-[#64748b] hover:text-[#0f172a]"
-                }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">query_stats</span>
-              <span>Kurva IMT/U</span>
-            </button>
+            <FuzzyGrowthChart
+              child={child}
+              exams={exams}
+              metric={staffCurveType}
+              role="staff"
+            />
           </div>
-
-          <FuzzyGrowthChart
-            child={child}
-            exams={exams}
-            metric={
-              staffCurveType === "bbtb"
-                ? "bbtb"
-                : staffCurveType === "imt"
-                  ? "imt"
-                  : staffCurveType === "tbu"
-                    ? "pb"
-                    : "bb"
-            }
-            role="staff"
-          />
-        </div>
-      )}
+        );
+      })()}
 
       {/* Tab 2: Tabel & Timeline Riwayat Penimbangan */}
       {activeTab === "riwayat" && (

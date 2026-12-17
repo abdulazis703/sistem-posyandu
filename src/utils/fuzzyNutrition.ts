@@ -23,6 +23,7 @@ export type StatusGizi6Zona =
 
 export type StatusIMTU = StatusGizi6Zona;
 export type StatusBBTB = StatusGizi6Zona;
+export type StatusLKU = 'Mikrosefali' | 'Normal' | 'Makrosefali';
 
 export type KmsZoneKey = 'sd_lt_m3' | 'sd_m3_m2' | 'sd_m2_p1' | 'sd_p1_p2' | 'sd_p2_p3' | 'sd_gt_p3';
 
@@ -116,6 +117,7 @@ export interface FuzzyGrowthParams {
   gender: 'L' | 'P';
   weightKg: number;
   heightCm: number;
+  headCircumferenceCm?: number;
 }
 
 export interface FuzzyThresholdRange {
@@ -133,30 +135,35 @@ export interface GrowthFuzzyResult {
     pbu: number;
     imtu: number;
     bbtb: number;
+    lku: number | null;
   };
   sdCurves: {
     bbu: ZScoreAnchor;
     pbu: ZScoreAnchor;
     imtu: ZScoreAnchor;
     bbtb: ZScoreAnchor;
+    lku: ZScoreAnchor;
   };
   thresholds: {
     bb: FuzzyThresholdRange;
     pb: FuzzyThresholdRange;
     imt: FuzzyThresholdRange;
     bbtb: FuzzyThresholdRange;
+    lku: FuzzyThresholdRange;
   };
   inputClassification: {
     panjangBadan: Level;
     beratBadan: Level;
     imt: Level;
     bbtb: Level;
+    lingkarKepala: Level | null;
   };
   statusGizi: {
     pbu: StatusPBU;
     bbu: StatusBBU;
     imtu: StatusIMTU;
     bbtb: StatusBBTB;
+    lku: StatusLKU | null;
   };
 }
 
@@ -318,6 +325,41 @@ const BBTB_GIRLS: HeightZScorePoint[] = [
   { height: 120, sd3Neg: 17.7, sd2Neg: 19.2, sd1Neg: 20.9, median: 22.8, sd1Pos: 25.1, sd2Pos: 27.7, sd3Pos: 30.6 },
 ];
 
+// 5. LK/U (Lingkar Kepala menurut Umur, 0 - 60 Bulan, satuan cm, WHO Child Growth Standards)
+const LKU_BOYS: AgeZScorePoint[] = [
+  { age: 0,  sd3Neg: 30.7, sd2Neg: 31.9, sd1Neg: 33.2, median: 34.5, sd1Pos: 35.7, sd2Pos: 37.0, sd3Pos: 38.3 },
+  { age: 1,  sd3Neg: 33.6, sd2Neg: 34.9, sd1Neg: 36.1, median: 37.3, sd1Pos: 38.5, sd2Pos: 39.7, sd3Pos: 40.9 },
+  { age: 2,  sd3Neg: 35.6, sd2Neg: 36.8, sd1Neg: 38.0, median: 39.1, sd1Pos: 40.3, sd2Pos: 41.5, sd3Pos: 42.6 },
+  { age: 3,  sd3Neg: 37.0, sd2Neg: 38.1, sd1Neg: 39.3, median: 40.5, sd1Pos: 41.7, sd2Pos: 42.9, sd3Pos: 44.1 },
+  { age: 4,  sd3Neg: 38.0, sd2Neg: 39.2, sd1Neg: 40.4, median: 41.6, sd1Pos: 42.8, sd2Pos: 44.0, sd3Pos: 45.2 },
+  { age: 5,  sd3Neg: 38.9, sd2Neg: 40.1, sd1Neg: 41.3, median: 42.6, sd1Pos: 43.8, sd2Pos: 45.0, sd3Pos: 46.2 },
+  { age: 6,  sd3Neg: 39.7, sd2Neg: 40.9, sd1Neg: 42.1, median: 43.3, sd1Pos: 44.6, sd2Pos: 45.8, sd3Pos: 47.0 },
+  { age: 9,  sd3Neg: 41.3, sd2Neg: 42.6, sd1Neg: 43.8, median: 45.0, sd1Pos: 46.3, sd2Pos: 47.5, sd3Pos: 48.8 },
+  { age: 12, sd3Neg: 42.2, sd2Neg: 43.5, sd1Neg: 44.8, median: 46.1, sd1Pos: 47.4, sd2Pos: 48.6, sd3Pos: 49.9 },
+  { age: 18, sd3Neg: 43.4, sd2Neg: 44.7, sd1Neg: 46.0, median: 47.4, sd1Pos: 48.7, sd2Pos: 50.0, sd3Pos: 51.4 },
+  { age: 24, sd3Neg: 44.2, sd2Neg: 45.5, sd1Neg: 46.9, median: 48.3, sd1Pos: 49.6, sd2Pos: 51.0, sd3Pos: 52.3 },
+  { age: 36, sd3Neg: 45.2, sd2Neg: 46.6, sd1Neg: 48.0, median: 49.5, sd1Pos: 50.9, sd2Pos: 52.3, sd3Pos: 53.7 },
+  { age: 48, sd3Neg: 45.8, sd2Neg: 47.3, sd1Neg: 48.7, median: 50.2, sd1Pos: 51.7, sd2Pos: 53.1, sd3Pos: 54.6 },
+  { age: 60, sd3Neg: 46.3, sd2Neg: 47.7, sd1Neg: 49.2, median: 50.7, sd1Pos: 52.2, sd2Pos: 53.7, sd3Pos: 55.2 },
+];
+
+const LKU_GIRLS: AgeZScorePoint[] = [
+  { age: 0,  sd3Neg: 30.3, sd2Neg: 31.5, sd1Neg: 32.7, median: 33.9, sd1Pos: 35.1, sd2Pos: 36.2, sd3Pos: 37.4 },
+  { age: 1,  sd3Neg: 33.0, sd2Neg: 34.2, sd1Neg: 35.4, median: 36.5, sd1Pos: 37.7, sd2Pos: 38.9, sd3Pos: 40.1 },
+  { age: 2,  sd3Neg: 34.6, sd2Neg: 35.8, sd1Neg: 37.0, median: 38.3, sd1Pos: 39.5, sd2Pos: 40.7, sd3Pos: 41.9 },
+  { age: 3,  sd3Neg: 35.8, sd2Neg: 37.1, sd1Neg: 38.3, median: 39.5, sd1Pos: 40.8, sd2Pos: 42.0, sd3Pos: 43.3 },
+  { age: 4,  sd3Neg: 36.8, sd2Neg: 38.1, sd1Neg: 39.3, median: 40.6, sd1Pos: 41.9, sd2Pos: 43.1, sd3Pos: 44.4 },
+  { age: 5,  sd3Neg: 37.6, sd2Neg: 38.9, sd1Neg: 40.2, median: 41.5, sd1Pos: 42.8, sd2Pos: 44.0, sd3Pos: 45.3 },
+  { age: 6,  sd3Neg: 38.3, sd2Neg: 39.6, sd1Neg: 40.9, median: 42.2, sd1Pos: 43.5, sd2Pos: 44.8, sd3Pos: 46.1 },
+  { age: 9,  sd3Neg: 39.8, sd2Neg: 41.2, sd1Neg: 42.5, median: 43.8, sd1Pos: 45.2, sd2Pos: 46.5, sd3Pos: 47.8 },
+  { age: 12, sd3Neg: 40.8, sd2Neg: 42.2, sd1Neg: 43.5, median: 44.9, sd1Pos: 46.3, sd2Pos: 47.6, sd3Pos: 49.0 },
+  { age: 18, sd3Neg: 42.1, sd2Neg: 43.5, sd1Neg: 44.9, median: 46.2, sd1Pos: 47.6, sd2Pos: 49.0, sd3Pos: 50.4 },
+  { age: 24, sd3Neg: 43.0, sd2Neg: 44.4, sd1Neg: 45.8, median: 47.2, sd1Pos: 48.6, sd2Pos: 50.0, sd3Pos: 51.4 },
+  { age: 36, sd3Neg: 44.2, sd2Neg: 45.6, sd1Neg: 47.1, median: 48.5, sd1Pos: 50.0, sd2Pos: 51.4, sd3Pos: 52.9 },
+  { age: 48, sd3Neg: 44.9, sd2Neg: 46.4, sd1Neg: 47.8, median: 49.3, sd1Pos: 50.8, sd2Pos: 52.2, sd3Pos: 53.7 },
+  { age: 60, sd3Neg: 45.4, sd2Neg: 46.9, sd1Neg: 48.4, median: 49.9, sd1Pos: 51.4, sd2Pos: 52.9, sd3Pos: 54.4 },
+];
+
 export const WHO_ZSCORE_CURVES: Record<
   'L' | 'P',
   {
@@ -325,10 +367,11 @@ export const WHO_ZSCORE_CURVES: Record<
     pbu: AgeZScorePoint[];
     imtu: AgeZScorePoint[];
     bbtb: HeightZScorePoint[];
+    lku: AgeZScorePoint[];
   }
 > = {
-  L: { bbu: BBU_BOYS, pbu: PBU_BOYS, imtu: IMTU_BOYS, bbtb: BBTB_BOYS },
-  P: { bbu: BBU_GIRLS, pbu: PBU_GIRLS, imtu: IMTU_GIRLS, bbtb: BBTB_GIRLS },
+  L: { bbu: BBU_BOYS, pbu: PBU_BOYS, imtu: IMTU_BOYS, bbtb: BBTB_BOYS, lku: LKU_BOYS },
+  P: { bbu: BBU_GIRLS, pbu: PBU_GIRLS, imtu: IMTU_GIRLS, bbtb: BBTB_GIRLS, lku: LKU_GIRLS },
 };
 
 // Backward-compatible export
@@ -436,14 +479,16 @@ export function getInterpolatedThresholds(ageMonths: number, gender: 'L' | 'P', 
   const pbu = interpolateAnchor(curves.pbu, ageMonths, (p) => p.age);
   const imtu = interpolateAnchor(curves.imtu, ageMonths, (p) => p.age);
   const bbtb = interpolateAnchor(curves.bbtb, heightCm, (p) => p.height);
+  const lku = interpolateAnchor(curves.lku, ageMonths, (p) => p.age);
 
   return {
-    sdCurves: { bbu, pbu, imtu, bbtb },
+    sdCurves: { bbu, pbu, imtu, bbtb, lku },
     thresholds: {
       bb: { min: bbu.sd2Neg, max: bbu.sd1Pos, median: bbu.median },
       pb: { min: pbu.sd2Neg, max: pbu.sd3Pos, median: pbu.median },
       imt: { min: imtu.sd2Neg, max: imtu.sd1Pos, median: imtu.median },
       bbtb: { min: bbtb.sd2Neg, max: bbtb.sd1Pos, median: bbtb.median },
+      lku: { min: lku.sd2Neg, max: lku.sd2Pos, median: lku.median },
     },
   };
 }
@@ -559,11 +604,64 @@ export function evaluateBBTBByZScore(z: number): StatusBBTB {
 }
 
 /**
+ * Inferensi Status LK/U (Lingkar Kepala menurut Umur) - Buku KIA 2024
+ * < -2 SD: Mikrosefali | -2 SD s.d. +2 SD: Normal | > +2 SD: Makrosefali
+ */
+export function evaluateLKUByZScore(z: number): StatusLKU {
+  if (z < -2) return 'Mikrosefali';
+  if (z <= 2) return 'Normal';
+  return 'Makrosefali';
+}
+
+/**
+ * Kenaikan Berat Badan Minimal (KBM) dalam gram berdasarkan usia bulan (KMS Kemenkes RI / Buku KIA 2024).
+ */
+export function getKbmGrams(ageMonths: number): number {
+  const m = Math.round(ageMonths);
+  if (m <= 1) return 800;
+  if (m === 2) return 900;
+  if (m === 3) return 800;
+  if (m === 4) return 600;
+  if (m === 5) return 500;
+  if (m <= 7) return 400;
+  if (m <= 11) return 300;
+  return 200;
+}
+
+export interface KiaReferenceRow {
+  ageMonth: number;
+  boysBb: string;
+  boysPb: string;
+  girlsBb: string;
+  girlsPb: string;
+}
+
+/**
+ * Tabel Referensi Cepat BB & PB Ideal Laki-laki vs Perempuan (0–24 Bulan)
+ * Mengacu rentang normal (-2 SD s/d +1 SD untuk BB, -2 SD s/d +2 SD untuk PB) sesuai Buku KIA 2024.
+ */
+export const KIA_REFERENCE_0_24_MONTHS: KiaReferenceRow[] = [0, 1, 2, 3, 4, 5, 6, 9, 12, 18, 24].map(
+  (m) => {
+    const bbL = interpolateAnchor(BBU_BOYS, m, (p) => p.age);
+    const pbL = interpolateAnchor(PBU_BOYS, m, (p) => p.age);
+    const bbP = interpolateAnchor(BBU_GIRLS, m, (p) => p.age);
+    const pbP = interpolateAnchor(PBU_GIRLS, m, (p) => p.age);
+    return {
+      ageMonth: m,
+      boysBb: `${bbL.sd2Neg.toFixed(1)} – ${bbL.sd1Pos.toFixed(1)} kg`,
+      boysPb: `${pbL.sd2Neg.toFixed(1)} – ${pbL.sd2Pos.toFixed(1)} cm`,
+      girlsBb: `${bbP.sd2Neg.toFixed(1)} – ${bbP.sd1Pos.toFixed(1)} kg`,
+      girlsPb: `${pbP.sd2Neg.toFixed(1)} – ${pbP.sd2Pos.toFixed(1)} cm`,
+    };
+  }
+);
+
+/**
  * Fungsi Utama: Evaluasi Pertumbuhan Balita Menggunakan Z-Score & Logika Fuzzy
  * Mendukung input umur desimal (0 - 60 bulan) & tinggi badan (45 - 120 cm).
  */
 export function analyzeGrowthFuzzy(params: FuzzyGrowthParams): GrowthFuzzyResult {
-  const { ageMonths, gender, weightKg, heightCm } = params;
+  const { ageMonths, gender, weightKg, heightCm, headCircumferenceCm } = params;
 
   // 1. Hitung IMT
   const validHeight = heightCm > 0 ? heightCm : 50;
@@ -578,6 +676,10 @@ export function analyzeGrowthFuzzy(params: FuzzyGrowthParams): GrowthFuzzyResult
   const zPbu = calculateZScore(validHeight, sdCurves.pbu);
   const zImtu = calculateZScore(bmi, sdCurves.imtu);
   const zBbtb = calculateZScore(weightKg, sdCurves.bbtb);
+  const zLku =
+    headCircumferenceCm && headCircumferenceCm > 0
+      ? calculateZScore(headCircumferenceCm, sdCurves.lku)
+      : null;
 
   // 4. Evaluasi Derajat Keanggotaan Usia
   const ageMemberships = getAgeFuzzyMemberships(ageMonths);
@@ -588,6 +690,7 @@ export function analyzeGrowthFuzzy(params: FuzzyGrowthParams): GrowthFuzzyResult
   const pbuResult = evaluatePBUByZScore(zPbu);
   const imtuResult = evaluateIMTUByZScore(zImtu);
   const bbtbResult = evaluateBBTBByZScore(zBbtb);
+  const lkuResult = zLku !== null ? evaluateLKUByZScore(zLku) : null;
 
   return {
     imt: bmi,
@@ -598,6 +701,7 @@ export function analyzeGrowthFuzzy(params: FuzzyGrowthParams): GrowthFuzzyResult
       pbu: zPbu,
       imtu: zImtu,
       bbtb: zBbtb,
+      lku: zLku,
     },
     sdCurves,
     thresholds,
@@ -606,12 +710,14 @@ export function analyzeGrowthFuzzy(params: FuzzyGrowthParams): GrowthFuzzyResult
       beratBadan: classifyLevelByZScore(zBbu),
       imt: classifyLevelByZScore(zImtu),
       bbtb: classifyLevelByZScore(zBbtb),
+      lingkarKepala: zLku !== null ? classifyLevelByZScore(zLku) : null,
     },
     statusGizi: {
       pbu: pbuResult,
       bbu: bbuResult,
       imtu: imtuResult,
       bbtb: bbtbResult,
+      lku: lkuResult,
     },
   };
 }

@@ -104,6 +104,13 @@ export default function ParentDashboardPage() {
                 <span className="material-symbols-outlined text-[18px]">show_chart</span>
                 <span>Buka Kurva Pertumbuhan</span>
               </Link>
+              <Link
+                href="/parent/imunisasi"
+                className="inline-flex items-center gap-2 bg-emerald-950/40 hover:bg-emerald-950/60 border border-white/25 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition-all"
+              >
+                <span className="material-symbols-outlined text-[18px]">vaccines</span>
+                <span>Jadwal Imunisasi</span>
+              </Link>
             </div>
           </div>
 

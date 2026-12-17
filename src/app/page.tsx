@@ -118,6 +118,12 @@ export default function LandingPage() {
             >
               Cara Kerja
             </a>
+            <Link
+              href="/jadwal-imunisasi"
+              className="transition-all py-1 text-gray-600 font-medium hover:text-[#15803d]"
+            >
+              Jadwal Imunisasi
+            </Link>
             <a
               href="#kontak"
               onClick={() => setActiveSection("kontak")}
@@ -916,6 +922,7 @@ export default function LandingPage() {
                 <li><Link href="/staff/dashboard" className="hover:text-white transition-colors">Portal Petugas</Link></li>
                 <li><Link href="/parent/dashboard" className="hover:text-white transition-colors">Dasbor Orang Tua</Link></li>
                 <li><Link href="/staff/balita" className="hover:text-white transition-colors">Data Balita</Link></li>
+                <li><Link href="/jadwal-imunisasi" className="hover:text-white transition-colors">Jadwal Imunisasi</Link></li>
                 <li><Link href="/staff/pemeriksaan" className="hover:text-white transition-colors">Catat Pemeriksaan</Link></li>
               </ul>
             </div>

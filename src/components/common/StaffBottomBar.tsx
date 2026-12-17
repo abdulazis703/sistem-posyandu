@@ -28,6 +28,12 @@ const moreMenuItems: DrawerItem[] = [
     icon: "bar_chart",
   },
   {
+    href: "/staff/imunisasi",
+    label: "Imunisasi",
+    desc: "Panduan imunisasi dasar bayi & baduta",
+    icon: "vaccines",
+  },
+  {
     href: "/staff/pengumuman",
     label: "Pengumuman & Jadwal",
     desc: "Publikasi info posyandu warga",

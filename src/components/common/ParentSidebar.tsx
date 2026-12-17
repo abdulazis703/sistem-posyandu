@@ -11,6 +11,7 @@ const parentNavItems = [
   { href: "/parent/dashboard", label: "Dashboard", icon: "home", lucideIcon: "home" as const, key: "dashboard" },
   { href: "/parent/grafik", label: "Balita Saya", icon: "child_care", key: "balita-saya" },
   { href: "/parent/riwayat", label: "Riwayat Pemeriksaan", icon: "clinical_notes", key: "riwayat" },
+  { href: "/parent/imunisasi", label: "Imunisasi", icon: "vaccines", key: "imunisasi" },
   { href: "/parent/pengumuman", label: "Pengumuman & Jadwal", icon: "event_available", key: "pengumuman" },
   { href: "/parent/profil", label: "Profil", icon: "account_circle", lucideIcon: "profile" as const, key: "profil" },
 ];

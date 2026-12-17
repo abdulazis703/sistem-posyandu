@@ -13,6 +13,7 @@ const staffNavItems = [
   { href: "/staff/orang-tua", label: "Akun Orang Tua", icon: "group" },
   { href: "/staff/pemeriksaan", label: "Pemeriksaan", icon: "assignment" },
   { href: "/staff/monitoring", label: "Monitoring", icon: "monitoring" },
+  { href: "/staff/imunisasi", label: "Imunisasi", icon: "vaccines" },
   { href: "/staff/laporan", label: "Laporan", icon: "bar_chart" },
   { href: "/staff/pengumuman", label: "Pengumuman & Jadwal", icon: "event_available" },
   { href: "/staff/profil", label: "Profil", icon: "account_circle", lucideIcon: "profile" as const },

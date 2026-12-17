@@ -84,6 +84,13 @@ export default function StaffDashboardPage() {
               </button>
             )}
             <Link
+              href="/staff/imunisasi"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-700 hover:bg-slate-50 hover:text-emerald-700 transition-all text-xs font-semibold shadow-xs border border-slate-200/90"
+            >
+              <span className="material-symbols-outlined text-[18px] text-emerald-600">vaccines</span>
+              <span>Jadwal Imunisasi</span>
+            </Link>
+            <Link
               href="/staff/laporan"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-slate-700 hover:bg-slate-50 hover:text-emerald-700 transition-all text-xs font-semibold shadow-xs border border-slate-200/90"
             >

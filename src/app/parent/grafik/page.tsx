@@ -6,13 +6,13 @@ import useChildrenData from "@/app/hooks/useChildrenData";
 import { getCurrentUser, getChildExamRecords, UserProfile } from "@/lib/supabase";
 import { ExamRecord } from "@/lib/mockData";
 import { NutritionBadge } from "@/components/ui/badge";
-import { FuzzyGrowthChart } from "@/components/growth/FuzzyGrowthChart";
+import { FuzzyGrowthChart, FuzzyChartMetric } from "@/components/growth/FuzzyGrowthChart";
 import { calculateDetailedAge } from "@/lib/ageHelper";
 import { analyzeGrowthFuzzy } from "@/utils/fuzzyNutrition";
 
 export default function GrafikPertumbuhanParentPage() {
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
-  const [activeCurveTab, setActiveCurveTab] = useState<"bbtb" | "bb" | "tb" | "imt">("bbtb");
+  const [activeCurveTab, setActiveCurveTab] = useState<FuzzyChartMetric>("kms");
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [exams, setExams] = useState<ExamRecord[]>([]);
@@ -359,72 +359,52 @@ export default function GrafikPertumbuhanParentPage() {
         </div>
       </div>
 
-      {/* Curve Navigation Selector Tabs */}
-      <div className="flex border-b border-slate-200 gap-2 sm:gap-4 overflow-x-auto pb-0.5">
-        <button
-          onClick={() => setActiveCurveTab("bbtb")}
-          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-            activeCurveTab === "bbtb"
-              ? "border-emerald-600 text-emerald-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">accessibility_new</span>
-          <span>Kurva BB/TB</span>
-        </button>
+      {/* Curve Navigation Selector Tabs (6 Tab KIA 2024, Horizontal Scroll on Mobile) */}
+      {(() => {
+        const isUnderTwo = activeChild.ageMonths <= 24;
+        const isGirl = activeChild.gender === "P";
+        const activeTabClass = isGirl
+          ? "border-pink-600 text-pink-700"
+          : "border-sky-600 text-sky-700";
 
-        <button
-          onClick={() => setActiveCurveTab("bb")}
-          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-            activeCurveTab === "bb"
-              ? "border-emerald-600 text-emerald-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">monitor_weight</span>
-          <span>Kurva BB/U</span>
-        </button>
+        const curveTabs: { key: FuzzyChartMetric; label: string; icon: string }[] = [
+          { key: "kms", label: "KMS", icon: "monitoring" },
+          { key: "bbtb", label: isUnderTwo ? "Kurva BB/PB" : "Kurva BB/TB", icon: "accessibility_new" },
+          { key: "bb", label: "Kurva BB/U", icon: "monitor_weight" },
+          { key: "pb", label: isUnderTwo ? "Kurva PB/U" : "Kurva TB/U", icon: "straighten" },
+          { key: "imt", label: "Kurva IMT/U", icon: "query_stats" },
+          { key: "lk", label: "Lingkar Kepala", icon: "face" },
+        ];
 
-        <button
-          onClick={() => setActiveCurveTab("tb")}
-          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-            activeCurveTab === "tb"
-              ? "border-emerald-600 text-emerald-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">straighten</span>
-          <span>Kurva PB/U</span>
-        </button>
+        return (
+          <>
+            <div className="flex border-b border-slate-200 gap-3 sm:gap-5 overflow-x-auto pb-0.5">
+              {curveTabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setActiveCurveTab(t.key)}
+                  className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                    activeCurveTab === t.key
+                      ? activeTabClass
+                      : "border-transparent text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]">{t.icon}</span>
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </div>
 
-        <button
-          onClick={() => setActiveCurveTab("imt")}
-          className={`pb-3 px-1 text-xs sm:text-sm font-bold transition-all border-b-2 flex items-center gap-2 whitespace-nowrap cursor-pointer ${
-            activeCurveTab === "imt"
-              ? "border-emerald-600 text-emerald-800"
-              : "border-transparent text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[18px]">query_stats</span>
-          <span>Kurva IMT/U</span>
-        </button>
-      </div>
-
-      {/* Tab Content Display */}
-      <FuzzyGrowthChart
-        child={activeChild}
-        exams={exams}
-        metric={
-          activeCurveTab === "bbtb"
-            ? "bbtb"
-            : activeCurveTab === "imt"
-            ? "imt"
-            : activeCurveTab === "tb"
-            ? "pb"
-            : "bb"
-        }
-        role="parent"
-      />
+            <FuzzyGrowthChart
+              child={activeChild}
+              exams={exams}
+              metric={activeCurveTab}
+              role="parent"
+            />
+          </>
+        );
+      })()}
     </div>
   );
 }

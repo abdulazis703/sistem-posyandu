@@ -66,7 +66,7 @@ export function NutritionBadge({ status, className }: { status: string; classNam
     return <Badge variant="pink" className={className}>{status}</Badge>;
   }
 
-  // Danger (Merah): Gizi Buruk, Sangat Pendek, Berat Badan Sangat Kurang, Stunting
+  // Danger (Merah): Gizi Buruk, Sangat Pendek, Berat Badan Sangat Kurang, Stunting, Mikrosefali
   if (
     s.includes("gizi buruk") ||
     s.includes("sangat pendek") ||
@@ -74,7 +74,8 @@ export function NutritionBadge({ status, className }: { status: string; classNam
     s.includes("stunting") ||
     s.includes("severely") ||
     s.includes("risiko wasting") ||
-    s.includes("buruk")
+    s.includes("buruk") ||
+    s.includes("mikrosefali")
   ) {
     return <Badge variant="danger" className={className}>{status}</Badge>;
   }
@@ -90,11 +91,12 @@ export function NutritionBadge({ status, className }: { status: string; classNam
     return <Badge variant="orange" className={className}>{status}</Badge>;
   }
 
-  // Kuning / Warning: Berisiko Gizi Lebih, Risiko Berat Badan Lebih, Risiko Lebih
+  // Kuning / Warning: Berisiko Gizi Lebih, Risiko Berat Badan Lebih, Risiko Lebih, Makrosefali
   if (
     s.includes("berisiko") ||
     s.includes("risiko") ||
-    s.includes("berat badan lebih")
+    s.includes("berat badan lebih") ||
+    s.includes("makrosefali")
   ) {
     return <Badge variant="warning" className={className}>{status}</Badge>;
   }
